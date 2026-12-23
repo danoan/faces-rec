@@ -40,9 +40,14 @@ int getImageCrops(ulong**** data, ulong*** img_data, Point* img_size, int* crop_
 
 
 
+/*Shrinks the pixels in place by averaging boxes of about factor x factor pixels*/
+void shrinkImage(ulong*** data, Point* size, double factor);
+
+/*How many different crops an image has*/
+int countCrops(Point img_size, int crop_width, int crop_height, int shift_step);
+
 void getSize(const char* filepath,Point* size);
-void drawRectangles(const char* filepath,int num_boxes,int** boxes, const char* color);
-void drawRectangles(const char* filepath,int num_boxes,int** boxes, const char* color, int save, const char* save_path);
+void drawRectangles(const char* filepath,int num_boxes,int** boxes, const char* color, int save, const char* save_path, bool display=false);
 
 void drawRectangles(MagickWand* image_wand,int num_boxes,int** boxes, const char* color);
 void drawRectangles(MagickWand* image_wand,int num_boxes,int** boxes, const char* color, int save, const char* save_path);

@@ -12,14 +12,12 @@ void IntegralImage::init(ulong**& data,Point size, bool copy){
 	}else{
 		_data=data;
 	}	
-	
+	computeSquares();
 }
 
 IntegralImage::IntegralImage(std::string img_path):_copy(true){
-	int y,x;
-	ulong line_sum;
 	loadImage(&(_data),img_path.c_str(),&(_size));
-	// printf("INT IM %d %d\n",_size.y,_size.x);
+	computeSquares();
 }
 
 IntegralImage::IntegralImage(ulong**& data,Point size, bool copy):_size(size),_copy(copy){
@@ -30,67 +28,63 @@ IntegralImage::IntegralImage(ulong**& data,Point size):_size(size),_copy(true){
 	init(data,size,true);
 }
 
-inline int IntegralImage::outsideLimits(Point& p){
-	return (p.y>=_size.y) || (p.y<0) || (p.x>=_size.x) || (p.x<0);
-}
+void IntegralImage::computeSquares(){
+	_squares.resize(_size.x*_size.y);
+	for(long y=0;y<_size.y;y++){
+		ulong line_sum=0;
+		ulong previous=0;		//Sum of the pixels of this line before x
+		for(long x=0;x<_size.x;x++){
+			ulong line = _data[y][x] - (y>0?_data[y-1][x]:0);
+			ulong pixel = line - previous;
+			previous = line;
 
-long IntegralImage::computeBlock(std::vector<MaskBlock> &b, Point& location){
-	long block_sum = 0;
-	Point pa,pb,pc,pd;
-	Point points[4];
-
-	for(register int i=0;i<b.size();++i){
-		
-
-		pa.y = location.y + b[i]._points[0].y - 1;
-		pa.x = location.x + b[i]._points[0].x - 1;
-
-		pb.y = location.y + b[i]._points[1].y - 1;
-		pb.x = location.x + b[i]._points[1].x;
-
-		pc.y = location.y + b[i]._points[2].y;
-		pc.x = location.x + b[i]._points[2].x - 1;
-
-		pd.y = location.y + b[i]._points[3].y;
-		pd.x = location.x + b[i]._points[3].x;						
-
-
-		points[0] = pa;
-		points[1] = pb;
-		points[2] = pc;
-		points[3] = pd;
-
-		// printf("%ld (%lu %lu) [ (%lu %lu) (%lu %lu) (%lu %lu) (%lu %lu) ]\n",getFromData(points),location.x,location.y,pa.y,pa.x,pb.y,pb.x,pc.y,pc.x,pd.y,pd.x);
-		// printf("%ld (%lu %lu)",b[i]._points[0].y,b[i]._points[0].x);
-		
-		block_sum+=getFromData(points);		
-	}
-
-	return block_sum;
-}
-
-long IntegralImage::getFromData(Point* points){
-	long sum[4]={0,0,0,0};
-	Point p;
-
-	for(register int i=0;i<4;++i){
-		p = points[i];
-		if(outsideLimits(p)){
-			sum[i] = 0;
-		}else{
-			sum[i] = _data[p.y][p.x];
+			line_sum += pixel*pixel;
+			_squares[y*_size.x+x] = line_sum + (y>0?_squares[(y-1)*_size.x+x]:0);
 		}
 	}
-
-	return (sum[0]+sum[3]-sum[2]-sum[1]);
+	_sigma = deviation(0,0,_size.x,_size.y);
 }
 
-ulong IntegralImage::filter(FeatureMask &fm){
-	if( (fm._mask._size.x > _size.x) || (fm._mask._size.y > _size.y) ){
+long IntegralImage::sum(long x, long y, long w, long h) const{
+	long r = _data[y+h-1][x+w-1];
+	if(x>0) r -= _data[y+h-1][x-1];
+	if(y>0) r -= _data[y-1][x+w-1];
+	if(x>0 && y>0) r += _data[y-1][x-1];
+	return r;
+}
+
+double IntegralImage::deviation(long x, long y, long w, long h) const{
+	const ulong* bottom = &_squares[(y+h-1)*_size.x];
+	const ulong* top = y>0 ? &_squares[(y-1)*_size.x] : NULL;
+
+	double squares = bottom[x+w-1];
+	if(x>0) squares -= bottom[x-1];
+	if(top) squares -= top[x+w-1];
+	if(x>0 && top) squares += top[x-1];
+
+	double n = w*h;
+	double mean = sum(x,y,w,h)/n;
+	double variance = squares/n - mean*mean;
+
+	return variance>1 ? sqrt(variance) : 1;
+}
+
+double IntegralImage::blocksMean(const std::vector<MaskBlock> &b, const Point& location) const{
+	double total=0, area=0;
+	for(size_t i=0;i<b.size();++i){
+		total += sum(location.x+b[i]._points[0].x, location.y+b[i]._points[0].y, b[i]._w, b[i]._h);
+		area += b[i]._w*b[i]._h;
+	}
+	return area>0 ? total/area : 0;
+}
+
+double IntegralImage::filter(const FeatureMask &fm, const Point& location, double sigma) const{
+	if( location.x+fm._mask._size.x > _size.x || location.y+fm._mask._size.y > _size.y ){
 		return 0;
 	}
+	return ( blocksMean(fm._mask._black,location) - blocksMean(fm._mask._white,location) )/sigma;
+}
 
-	// printf("%d\n", abs( computeBlock(fm._mask._black,fm._location)  - computeBlock(fm._mask._white,fm._location) ) );
-
-	return abs( computeBlock(fm._mask._black,fm._location)  - computeBlock(fm._mask._white,fm._location) );
+double IntegralImage::filter(const FeatureMask &fm) const{
+	return filter(fm,fm._location,_sigma);
 }

@@ -4,6 +4,5 @@
 #include "cascadeClassifier.h"
 #include "classifier.h"
 #include "integralImage.h"
-#include "loader.h"
 
 #endif

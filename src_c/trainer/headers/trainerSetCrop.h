@@ -34,11 +34,11 @@ private:
     int _theEnd;
     int _totalRead;
 
-    void storeFalsePositives(ClassifierInterface& cc, std::vector<TrainingImage*>& all_examples, std::vector<TrainingImage*>& fp_examples);
     int chargeBuffer(std::vector<TID>& vtid, std::vector<TID>& buffer, int n);
 
 public:
     TrainerSetCrop(std::string faces_training_path, std::string faces_validation_path, std::string scenes_training_path, std::string scenes_validation_path, int nFacesTraining, int nFacesValidation, int ncropsScenesTraining, int ncropsScenesValidation, int firstClassifierScenesCrops);
+    ~TrainerSetCrop();
     void init(int featuresNumber, int bufferSize);
 
     int loadAndStoreFaces(std::string dir_path,int n,TrainingSet& ts);
@@ -47,7 +47,6 @@ public:
     int addSceneCrops(std::vector<TID>& vtid,std::vector<TID>& buffer,int n,TrainingSet& ts, void* vp);
 
     int resetSets(int stage, ClassifierInterface& cc);
-    bool checkClassifier(ClassifierInterface& cc, double* ac, double* fi, double* di, double max_fp_rate, double min_det_rate, double ac_start,double ac_step, double ac_min);
 
     TrainingSet& trs(){return _trs;};
     TrainingSet& vas(){return _vas;};

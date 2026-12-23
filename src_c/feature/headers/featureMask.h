@@ -37,6 +37,7 @@ public:
 	*/
 	void resizeMask(double factor);
 	void repositionMask(Subwindow &sw);
+	Point locationIn(const Subwindow &sw) const;	//Where the mask falls in the image for that subwindow
 	inline Mask mask(){return _mask;};
 	inline Point location(){return _location;};
 	

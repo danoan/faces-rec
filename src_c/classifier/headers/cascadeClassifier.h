@@ -12,14 +12,18 @@ public:
     std::vector<Classifier> _classifiers;
 
     inline void addClassifier(Classifier& cl){_classifiers.push_back(cl);};
-    int isFace(IntegralImage& ii, Subwindow& sw);
-    int isFace(IntegralImage& ii);
+    using ClassifierInterface::isFace;
 
-    int isFace(IntegralImage &ii, Subwindow &sw, double ac);
-    int isFace(IntegralImage &ii, double ac);   
+    /*Every stage has to accept the subwindow. The score is the average over the stages*/
+    bool evaluate(const IntegralImage &ii, const Subwindow &sw, double ac, double* score) const;
+    ClassifierInterface* clone() const{return new CascadeClassifier(*this);};
 
     void resize(double factor); 
 
+    /*
+    The first line of the file tells the version of the format. Files without it are from before the features
+    were normalised: their thresholds mean something else, so load refuses them. Both throw std::runtime_error.
+    */
     void save(std::string path);
     void load(std::string path);
 };

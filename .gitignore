@@ -1,0 +1,4 @@
+src_c/build/
+log/
+__pycache__/
+*.pyc

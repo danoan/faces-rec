@@ -62,6 +62,11 @@ public:
     static bool DETECTOR_SIMPLE_FACES;
     static int DETECTOR_DRAW;
     static double DETECTOR_SCAN_WINDOW_FACTOR;
+    static int DETECTOR_MIN_FACE;
+    static double DETECTOR_OVERLAP;
+    static bool DETECTOR_DISPLAY;
+
+    static int RANDOM_SEED;
     static std::string DETECTOR_IMG_PATH;
 
     static int VIEWER_FEATURE_ID;

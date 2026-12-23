@@ -17,14 +17,19 @@
 class IntegralImage{
 private:
     bool _copy;
+    std::vector<ulong> _squares;    //Integral image of the squared pixels, row by row
+    double _sigma;                  //Standard deviation of the whole image
+
     void init(ulong**& data,Point size,bool copy);
+    void computeSquares();
+
+    IntegralImage(const IntegralImage&);            //Not copyable: it owns _data
+    IntegralImage& operator=(const IntegralImage&);
 public:
     ulong** _data;
     Point _size;
     
-	IntegralImage(){};
     ~IntegralImage(){
-        // printf("DESTROY!!!!!! %d\n",_size.y);
         if(_copy){
             for(int i=0;i<_size.y;i++){free(_data[i]);}
             free(_data);                    
@@ -34,14 +39,29 @@ public:
     IntegralImage(ulong**& data,Point size,bool copy);
     IntegralImage(ulong**& data,Point size);
 
-	inline int outsideLimits(Point& p);
 	inline ulong** data(){return _data;};
 
-	long computeBlock(std::vector<MaskBlock> &b, Point& location);
-	long getFromData(Point* points);
-	ulong filter(FeatureMask &fm);
+	/*Sum of the pixels of the rectangle*/
+	long sum(long x, long y, long w, long h) const;
+
+	/*Standard deviation of the pixels of the rectangle. Never below 1, so that a flat region can be divided by it*/
+	double deviation(long x, long y, long w, long h) const;
+
+	/*Mean grey level of the blocks when the mask is put at location*/
+	double blocksMean(const std::vector<MaskBlock> &b, const Point& location) const;
+
+	/*
+	(mean of the black blocks - mean of the white blocks)/sigma, sigma being the standard deviation of
+	the window that is classified. It is signed, and it does not depend on the size of the window nor
+	on the brightness and contrast of the image.
+	*/
+	double filter(const FeatureMask &fm, const Point& location, double sigma) const;
+
+	/*The window is the whole image. It is the case of the training images*/
+	double filter(const FeatureMask &fm) const;
 };
 
+/*Only used by the CUDA trainer, which still computes the old features: absolute and not normalised*/
 class IntegralImageDev{
 public:
     ulong* _data;

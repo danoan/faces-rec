@@ -1,84 +1,71 @@
 #include "../headers/detector.h"
 
-Detector::Detector(int ng, Point wr, Point ref_mask, int shift_step){
-	_ng = ng;
-	_wr = wr;
-	_ref_mask = ref_mask;
-	_shift_step = shift_step;
+#include <algorithm>
+#include <memory>
+
+double overlap(const Detection& a, const Detection& b){
+	double w = std::min(a.x+a.w,b.x+b.w) - std::max(a.x,b.x);
+	double h = std::min(a.y+a.h,b.y+b.h) - std::max(a.y,b.y);
+	if(w<=0 || h<=0) return 0;
+
+	double common = w*h;
+	return common/(1.0*a.w*a.h + 1.0*b.w*b.h - common);
 }
 
-int Detector::detectFaces(ClassifierInterface* ci, const std::string img_path, int draw){
-	return detectFaces(ci,img_path,-1.0,draw,0);	
+std::vector<Detection> suppressOverlaps(std::vector<Detection> detections, double max_overlap){
+	std::stable_sort(detections.begin(),detections.end(),[](const Detection& a, const Detection& b){return a.score>b.score;});
+
+	std::vector<Detection> kept;
+	for(size_t i=0;i<detections.size();i++){
+		size_t k=0;
+		while(k<kept.size() && overlap(kept[k],detections[i])<=max_overlap) k++;
+
+		if(k<kept.size()) kept[k].merged += detections[i].merged;
+		else kept.push_back(detections[i]);
+	}
+	return kept;
 }
 
+Detector::Detector(int ng, Point wr, int shift_step, int min_face, double max_overlap):
+	_ng(ng),_wr(wr),_shift_step(shift_step),_min_face(min_face),_max_overlap(max_overlap){}
 
-int Detector::detectFaces(ClassifierInterface* ci, const std::string img_path, double ac, int draw){
-	return detectFaces(ci, img_path, ac, draw, 0);
-}
+std::vector<Detection> Detector::acceptedWindows(const ClassifierInterface& ci, const IntegralImage& ii, double ac) const{
+	std::vector<Subwindow> lista = SubwindowGenerator(ii._size,_wr,_shift_step,_min_face).generateSubwindows(_ng);
+	std::vector<Detection> accepted;
 
-int Detector::detectFaces(ClassifierInterface* ci, const std::string img_path,int draw, int save){
-	return detectFaces(ci, img_path, -1.0, draw, save);
-}
-
-int Detector::detectFaces(ClassifierInterface* ci, const std::string img_path, double ac, int draw, int save){	
-	SubwindowGenerator sg(img_path,_wr,_shift_step);
-	IntegralImage ii(img_path);
-
-	startClock();
-	ulong total_sw,total_faces;
-	std::vector<Subwindow> lista = sg.generateSubwindows(_ng);
-	stopClock("Generating Windows");
-
-	total_faces=0;
-	total_sw = lista.size();
-
-	int res;		
+	std::unique_ptr<ClassifierInterface> resized;	//The classifier of the caller is not touched
 	int cur_gen=-1;
-	std::vector<int*> faces_boxes;
-	std::vector<int*> scenes_boxes;
-	startClock();
-	for(register int i=0;i<lista.size();++i){		
-		// printf("NEW SUBWINDOW\n");
-
-		if(cur_gen!=lista[i]._cur_ng){
-			ci->resize(lista[i]._ce);
-			cur_gen = lista[i]._cur_ng;
+	for(size_t i=0;i<lista.size();++i){
+		const Subwindow& sw = lista[i];
+		if(cur_gen!=sw._cur_ng){
+			resized.reset(ci.clone());
+			resized->resize(sw._ce);
+			cur_gen = sw._cur_ng;
 		}
 
-		if(ac<0){
-			res = ci->isFace(ii,(lista[i]));
-		}else{
-			res = ci->isFace(ii,(lista[i]),ac);
-		}
-
-		if(res==1){						
-			faces_boxes.push_back(new int[4]);
-			lista[i].cropBox( faces_boxes[faces_boxes.size()-1] );		
-			total_faces+=1;
-		}else{
-			scenes_boxes.push_back(new int[4]);
-			lista[i].cropBox( scenes_boxes[scenes_boxes.size()-1] );			
+		double score;
+		if( resized->evaluate(ii,sw,ac,&score) ){
+			Detection d = {sw._x, sw._y, (int) sw._size.x, (int) sw._size.y, score, 1};
+			accepted.push_back(d);
 		}
 	}
-	stopClock("Detection Time");
+	return accepted;
+}
 
-	if(draw==1){
-		int** boxes_array = (int**) malloc(faces_boxes.size()*sizeof(int*));
-		for(register int i=0;i<faces_boxes.size();i++){
-			boxes_array[i] = faces_boxes[i];
-		}
-		std::string save_path = Config::PROJECT_PATH + "/analysis/detector_output/img_det.pgm";
-		drawRectangles(img_path.c_str(),faces_boxes.size(),boxes_array,"white", save, save_path.c_str() );
-		free(boxes_array);
+std::vector<Detection> Detector::detect(const ClassifierInterface& ci, const IntegralImage& ii, double ac) const{
+	return suppressOverlaps(acceptedWindows(ci,ii,ac),_max_overlap);
+}
 
-		// int** boxes_array = (int**) malloc(scenes_boxes.size()*sizeof(int*));
-		// for(register int i=0;i<scenes_boxes.size();i++){
-		// 	boxes_array[i] = scenes_boxes[i];
-		// }
-		// drawRectangles(img_path.c_str(),scenes_boxes.size(),boxes_array,"red");
-		// free(boxes_array);		
+void drawDetections(const std::string& img_path, const std::vector<Detection>& detections, const std::string& save_path, bool display){
+	std::vector<int> corners;
+	for(size_t i=0;i<detections.size();i++){
+		const Detection& d = detections[i];
+		int c[4] = {d.x,d.y,d.x+d.w-1,d.y+d.h-1};
+		corners.insert(corners.end(),c,c+4);
 	}
 
-	printf("\nSW: %lu FACES: %lu\n",total_sw,total_faces);
-	return total_faces;
+	std::vector<int*> boxes;
+	for(size_t i=0;i<detections.size();i++) boxes.push_back(&corners[4*i]);
+
+	drawRectangles(img_path.c_str(),boxes.size(),boxes.data(),"white",save_path.empty()?0:1,save_path.c_str(),display);
 }

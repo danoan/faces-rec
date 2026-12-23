@@ -1,6 +1,14 @@
 #include "../headers/config.h"
 
-//LIVRE:  o,z
+#include <cstdio>
+#include <stdexcept>
+#include "../headers/directory.h"
+
+#ifndef PROJECT_ROOT
+#define PROJECT_ROOT "."
+#endif
+
+//LIVRE:  o
 
 std::string Config::CONFIG_FILE;
 
@@ -16,7 +24,7 @@ double Config::CLASSIFIER_FINAL_FALSE_POSITIVE_RATE = 1e-14;    //"f"
 double Config::CLASSIFIER_FINAL_DETECTION_RATE = 0.9;           //"d"
 
 double Config::CLASSIFIER_STAGE_MAX_FALSE_POSITIVE_RATE = 0.7;  //"m"
-double Config::CLASSIFIER_STAGE_MIN_DETECTION_RATE = 0.946;     //"t"
+double Config::CLASSIFIER_STAGE_MIN_DETECTION_RATE = 0.995;     //"t" The product over all stages has to stay above "d"
 
 int Config::CLASSIFIER_MAX_STAGES = 38; //"n"
 double Config::CLASSIFIER_BETA_MIN_VALUE = 1e-8;    //"NONE"
@@ -45,8 +53,8 @@ int Config::CUDA_FEATURE_COVER_SIZE = 30000;	//4
 int Config::CUDA_CPU_THREADS = 5;	//5
 
 
-int Config::DETECTOR_GENERATIONS = 3;   //"G"
-int Config::DETECTOR_SHIFT_STEP = 3;    //"S"
+int Config::DETECTOR_GENERATIONS = 0;   //"G" 0: every scale up to the size of the image
+int Config::DETECTOR_SHIFT_STEP = 1;    //"S" In pixels of the smallest window; grows with the window
 
 int Config::DETECTOR_SUBWINDOW_START_WIDTH = 6;     //"W"
 int Config::DETECTOR_SUBWINDOW_START_HEIGHT = 6;    //"H"
@@ -58,12 +66,17 @@ bool Config::DETECTOR_DETECT_FACES;     //D
 bool Config::DETECTOR_SIMPLE_FACES;     //F
 int Config::DETECTOR_DRAW = 0;             //R
 double Config::DETECTOR_SCAN_WINDOW_FACTOR = 0.0;             //C
+int Config::DETECTOR_MIN_FACE = 0;            //M 0: the size the cascade was trained with
+double Config::DETECTOR_OVERLAP = 0.3;        //N
+bool Config::DETECTOR_DISPLAY = false;        //V
+
+int Config::RANDOM_SEED = -1;                 //z -1: seed from the clock
 
 int Config::VIEWER_FEATURE_ID;  //e
 
 
 // std::string Config::PROJECT_PATH = "/home/users/danielantunes/Documentos/faces-rec";
-std::string Config::PROJECT_PATH = "/home/daniel/Projects/faces-rec";
+std::string Config::PROJECT_PATH = PROJECT_ROOT;
 std::string Config::LOG_PATH = PROJECT_PATH + "/log";
 std::string Config::CLASSIFIERS_PATH = PROJECT_PATH + "/classifiers";
 std::string Config::STATES_PATH = CLASSIFIERS_PATH + "/states";
@@ -83,7 +96,7 @@ std::string Config::VALIDATION_SCENES_PATH = VALIDATION_IMG_PATH + "/non_faces";
 
 
 int Config::readInput(int argc, char* argv[]){
-    char* options = "c:a:b:s:r:w:h:f:d:m:t:n:x:i:ue:j:k:v:y:l:gpqA:B:D:E:F:G:S:W:H:P:O:Q:RC:Z:?";
+    const char* options = "M:N:Vz:c:a:b:s:r:w:h:f:d:m:t:n:x:i:ue:j:k:v:y:l:gpqA:B:D:E:F:G:S:W:H:P:O:Q:RC:Z:?";
     int c=0;
     while(1){
         c = getopt(argc,argv,options);
@@ -154,8 +167,9 @@ int Config::readInput(int argc, char* argv[]){
                 Config::VIEWER_FEATURE_ID = atoi(optarg);
                 break;                
             case 'g':
-                Config::CLASSIFIER_CUDA = true;
-                break;                                
+                printf("-g: the CUDA trainer has not been ported to the normalised features. Train without -g.\n");
+                return -1;
+                               
             case 'p':
                 Config::CUDA_DEBUG = true;
                 break;                    
@@ -209,6 +223,18 @@ int Config::readInput(int argc, char* argv[]){
             case 'C':
                 Config::DETECTOR_SCAN_WINDOW_FACTOR = atof(optarg);
                 break;                                   
+            case 'M':
+                Config::DETECTOR_MIN_FACE = atoi(optarg);
+                break;
+            case 'N':
+                Config::DETECTOR_OVERLAP = atof(optarg);
+                break;
+            case 'V':
+                Config::DETECTOR_DISPLAY = true;
+                break;
+            case 'z':
+                Config::RANDOM_SEED = atoi(optarg);
+                break;
             case 'Z':
                 Config::DETECTOR_IMG_PATH = std::string(optarg);
                 break;
@@ -230,7 +256,7 @@ int Config::readInput(int argc, char* argv[]){
                 printf("-v Faces Validation Set Size \n");
                 printf("-y Scenes Validation Set Size \n");
                 printf("-l Scenes crops Training set for first classifier \n");
-                printf("-g Use CUDA (Is already the standard) \n");
+                printf("-g Use CUDA (not available, see src_c/makefile) \n");
                 printf("-p Print CUDA DEBUG \n");
                 printf("-q Print ANALYSIS DEBUG \n");
                 printf("-A Set CUDA Buffers \n");
@@ -256,6 +282,10 @@ int Config::readInput(int argc, char* argv[]){
                 printf("-Q Detector Simple Faces \n");
                 printf("-R Detector Draw Rectangles \n");
                 printf("-C Detector Subwindow Scan Factor \n");
+                printf("-M Detector Smallest Face, in pixels \n");
+                printf("-N Detector Overlap above which two detections are merged (0 to 1) \n");
+                printf("-V Detector Open a window with the result \n");
+                printf("-z Random Seed \n");
                 printf("-Z Detector Image Path for Detect Faces \n");
                 return -1;
                 
@@ -273,13 +303,15 @@ int Config::readParam(std::ifstream& ifs, std::string prefix,std::string& p){
 
     p = prefix + p;
 
-    // printf("%s: %s\n", name.c_str(),p.c_str());
+    return ifs ? 1 : -1;
 }
 
 int Config::readConfigFile(std::string file_path){
     std::ifstream ifs(file_path.c_str());
+    if(!ifs) throw std::runtime_error("Config file could not be opened: " + file_path);
 
     readParam(ifs,"",Config::PROJECT_PATH);
+    if(isFile(Config::PROJECT_PATH)) throw std::runtime_error("PROJECT_PATH in " + file_path + " is not a directory: " + Config::PROJECT_PATH);
     readParam(ifs,Config::PROJECT_PATH, Config::LOG_PATH);
     readParam(ifs,Config::PROJECT_PATH, Config::CLASSIFIERS_PATH);
     readParam(ifs,Config::CLASSIFIERS_PATH, Config::STATES_PATH);
@@ -298,4 +330,5 @@ int Config::readConfigFile(std::string file_path){
     readParam(ifs,Config::VALIDATION_IMG_PATH, Config::VALIDATION_SCENES_PATH);
 
     ifs.close();    
+    return 1;
 }

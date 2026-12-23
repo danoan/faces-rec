@@ -1,4 +1,5 @@
 #include "../headers/log.h"
+#include "../headers/directory.h"
 
 #define STRING_LENGTH 240                    /* something 'safe'             */
 
@@ -8,15 +9,17 @@ void FilePrint::init_log(const char *file){
 
 void FilePrint::init_log(const char *file, char* mode){
   char filepath[STRING_LENGTH];
-  sprintf(filepath,"%s/%s",Config::LOG_PATH.c_str(),file);
+  snprintf(filepath,STRING_LENGTH,"%s/%s",Config::LOG_PATH.c_str(),file);
 
   printf("%s\n",filepath);
 
-  char error[STRING_LENGTH];
+  makeParentDirs(filepath);
+
+  char error[2*STRING_LENGTH];
   if (!(log_file = fopen(filepath, mode))) {     /* open file for mode           */
     sprintf(error, "init_log() failed to open %s.\n", filepath);
     perror(error);
-    exit(666);                               /* message and exit on fail     */
+    exit(1);                               /* message and exit on fail     */
   }
 }
 

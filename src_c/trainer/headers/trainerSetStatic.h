@@ -14,7 +14,6 @@ private:
     int loadAndStoreScenes(std::string dir_path, TrainingSet& ts);
     int loadAndStoreScenes(std::string dir_path, TrainingSet& ts, ClassifierInterface& cc);
 
-    void storeFalsePositives(ClassifierInterface& cc, std::vector<TrainingImage*>& all_examples, std::vector<TrainingImage*>& fp_examples);
 
     std::string currentValidationGroupPath();
     std::string currentTrainingGroupPath();
@@ -40,7 +39,6 @@ public:
     void init(int featuresNumber, int bufferSize);
 
     int resetSets(int stage, ClassifierInterface& cc);
-    bool checkClassifier(ClassifierInterface& cc, double* ac, double* fi, double* di, double max_fp_rate, double min_det_rate, double ac_start,double ac_step, double ac_min);
 
     TrainingSet& trs(){return _trs;};
     TrainingSet& vas(){return _vas;};
