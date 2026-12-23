@@ -1,7 +1,16 @@
 #include "../headers/trainingImage.h"
 
-TrainingImage::TrainingImage(std::string imagePath, ulong tt, bool has_buffer,int features_number):_img_path(imagePath),_tt(tt),_has_buffer(has_buffer){
+#include <sstream>
+#include <stdexcept>
+
+TrainingImage::TrainingImage(std::string imagePath, ulong tt, bool has_buffer,int features_number):_img_path(imagePath),_tt(tt),_has_buffer(has_buffer),_features_number(features_number){
     _ii = new IntegralImage(imagePath);
+    if(_ii->_size.x!=Config::ARDIS_WIDTH || _ii->_size.y!=Config::ARDIS_HEIGHT){
+        std::ostringstream msg;
+        msg << imagePath << " is " << _ii->_size.x << "x" << _ii->_size.y << " but the cascade is trained with " << Config::ARDIS_WIDTH << "x" << Config::ARDIS_HEIGHT << " images (options -a and -b)";
+        delete _ii;
+        throw std::runtime_error(msg.str());
+    }
     // printf("%s\n",imagePath.c_str());
 
     if(_has_buffer){   
@@ -15,7 +24,7 @@ TrainingImage::TrainingImage(ulong** data, Point size, ulong tt):_tt(tt),_has_bu
     _ii = new IntegralImage(data,size);
 }
 
-unsigned long int TrainingImage::filter(FeatureMask& fm){
+double TrainingImage::filter(const FeatureMask& fm){
     //Check if CLASSIFIER_HAS_BUFFER and pick the value for this feature mask or compute the integral image
     if(_has_buffer){
         if(_ii_buffer[fm._id] == MAX_FEATURE_VALUE){
@@ -38,7 +47,7 @@ void TrainingImage::asPlainVector(PlainWriter<ulong>& pw, const TrainingImage& t
 	pw.writeArray(ti._ii->_data,ti._ii->_size.x,ti._ii->_size.y);	
 }
 
-TrainingImage TrainingImage::fromPlainVector(PlainWriter<ulong>& pw){
+TrainingImage* TrainingImage::fromPlainVector(PlainWriter<ulong>& pw){
 	ulong tt = pw.read();
 	Point size;
 	
@@ -47,5 +56,5 @@ TrainingImage TrainingImage::fromPlainVector(PlainWriter<ulong>& pw){
 		
 	ulong** data = pw.readArray(size.x,size.y);
 	
-	return TrainingImage(data,size,tt);	
+	return new TrainingImage(data,size,tt);
 }

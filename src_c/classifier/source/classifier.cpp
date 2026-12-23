@@ -1,76 +1,49 @@
 #include "../headers/classifier.h"
 
 
-int Classifier::isFace(IntegralImage &ii){
-	Point wr;
+int ClassifierInterface::isFace(const IntegralImage &ii, const Subwindow &sw, double ac) const{
+    double score;
+    return evaluate(ii,sw,ac,&score) ? 1 : 0;
+}
+
+int ClassifierInterface::isFace(const IntegralImage &ii, const Subwindow &sw) const{
+    return isFace(ii,sw,-1.0);
+}
+
+int ClassifierInterface::isFace(const IntegralImage &ii, double ac) const{
+    Point wr;
     wr.x=Config::ARDIS_WIDTH;
     wr.y=Config::ARDIS_HEIGHT;
 
-    Subwindow sw (0,0,wr,1,1);        
-    return isFace(ii,sw,_ac);
+    return isFace(ii,Subwindow(0,0,wr,1,1),ac);
 }
 
-int Classifier::isFace(IntegralImage &ii, double ac){
-	Point wr;
-    wr.x=Config::ARDIS_WIDTH;
-    wr.y=Config::ARDIS_HEIGHT;
-
-    Subwindow sw (0,0,wr,1,1);        
-    return isFace(ii,sw,ac);	
+int ClassifierInterface::isFace(const IntegralImage &ii) const{
+    return isFace(ii,-1.0);
 }
 
-int Classifier::isFace(IntegralImage &ii, Subwindow &sw) {
-    return isFace(ii,sw,_ac);
+double Classifier::votes(const IntegralImage &ii, const Subwindow &sw) const{
+    double sigma = ii.deviation(sw._x,sw._y,sw._size.x,sw._size.y);
+    double yes=0;
+    double all=0;
+
+    for(size_t i=0;i<_hypothesis.size();++i){
+        const Hypothesy& h = _hypothesis[i];
+        yes += h._alpha*h_function( ii.filter(h._fm,h._fm.locationIn(sw),sigma), h._direction, h._threshold );
+        all += h._alpha;
+    }
+
+    return all>0 ? yes/all : 1;
 }
-    
-int Classifier::isFace(IntegralImage &ii, Subwindow &sw, double ac){
-	ulong t;
-	long d;
-	double a;
-	FeatureMask fm;
 
-	double sx=0;
-	double sa=0;
-
-	Hypothesy h;
-    // printf("HYPOTHESIS %d\n",_hypothesis.size());
-	for(register int i=0;i<_hypothesis.size();++i){
-		h = _hypothesis[i];
-
-		t=h._threshold;
-		d=h._direction;
-		a=h._alpha;
-		fm=h._fm;
-
-		fm.repositionMask(sw);
-		sx+= a*h_function(ii.filter(fm),d,t);		
-
-        // printf(" FILTER %lu\n",ii.filter(fm));
-		// printf("%d %lf %lu %ld %lu\n",h_function(ii.filter(fm),d,t), a,ii.filter(fm),d,t);
-		sa+= a;
-	}
-
-	// printf("%.5f %.5f %.5f \n", sx, ac, ac*sa );
-	if(sx>=(ac*sa)){
-		return 1;
-	}else{
-		return 0;
-	}
+bool Classifier::evaluate(const IntegralImage &ii, const Subwindow &sw, double ac, double* score) const{
+    *score = votes(ii,sw) - (ac<0?_ac:ac);
+    return *score>=0;
 }
 
 void Classifier::resize(double factor){
     for(int i=0;i<_hypothesis.size();i++){
         _hypothesis[i]._fm.resizeMask(factor);
-    }
-}
-
-namespace ClassifierCheckFunctions{
-    int checkData(ulong** data, Point size, void* vp){
-        if(vp==NULL){return 1;}
-
-        ClassifierInterface* cc = (ClassifierInterface*) vp;
-        IntegralImage ii(data,size,false);
-        return cc->isFace(ii);
     }
 }
 

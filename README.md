@@ -1,6 +1,52 @@
 faces-rec
 =========
 
+Face detection (Viola-Jones, in C++) and face recognition (eigenfaces, in Python 3).
+
+Detection (src_c)
+=================
+
+Needs g++, make, pkg-config and ImageMagick 6 (on Ubuntu, `libmagickwand-dev`).
+
+    cd src_c
+    make -j8          # programs in build/bin
+    make -j8 test     # tests, on drawn faces
+
+To train it you need photos of faces and photos **without any face**. From LFW (`lfw.tgz`, unpacked in `dataset/lfw`)
+and SUN2012 (`SUN2012pascalformat.tar.gz`, kept in `dataset/downloads`), `prepare_dataset.py` builds the training,
+validation and test folders, with no person or photo in more than one of them (it needs `pillow`):
+
+    python3 src_python/prepare_dataset.py faces  dataset/lfw dataset/24x24/lfw_sun
+    python3 src_python/prepare_dataset.py scenes dataset/downloads/SUN2012pascalformat.tar.gz dataset/24x24/lfw_sun
+
+`viola/config/24x24/lfw_sun.conf` reads those folders. The other files in `viola/config` have the folders of other
+computers: change their `PROJECT_PATH`, or delete that line to use this folder.
+
+    cd src_c
+    build/bin/trainer.out -c viola/config/24x24/lfw_sun.conf -a 24 -b 24 -s 2 -w 4 -h 4 -m 0.5 -t 0.995 -d 0.9 -f 1e-6 \
+        -n 25 -x 200 -j 5000 -v 1300 -l 5000 -k 5000 -y 5000 -z 1 -F 6
+
+The cascade is saved after each stage in `classifiers/states`. The rates that are printed are measured on
+the validation images. To use a cascade (`-O` is relative to `classifiers`, `-Z` to `dataset`):
+
+    build/bin/detector.out -O states/NAME -Z /raw_validacao_analise/seinfeld.pgm -M 40 -R
+    build/bin/evaluate.out ../classifiers/states/NAME ../dataset/raw_validacao_analise/labels.txt
+
+`-M` is the smallest face in pixels, `-R` saves the image with the faces in `analysis/detector_output`, `-V` opens
+it in a window. `-?` lists every option.
+
+The cascades that are in `classifiers` are from before the features were normalised. They cannot be loaded any
+more and have to be trained again. The CUDA trainer (`trainer/source/*.cu`) still computes the old features and
+is not built.
+
+Recognition (src_python/pca)
+============================
+
+    pip install -r src_python/pca/requirements.txt
+    cd src_python
+    python3 -m unittest pca.test.test_pca
+    python3 main.py       # the experiments; 2 and 3 need the AT&T faces in dataset/att_faces
+
 datasetJobs.py
 =============
     Seleção de scripts para automação de tarefas comuns na criação de conjuntos de dados

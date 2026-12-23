@@ -45,3 +45,13 @@ void TrainingSet::addScene(TID tid){
         _scenes.push_back(new TrainingImage(tid._img_path,SCENE,false,_features_number));                
     }    
 }
+
+
+void TrainingSet::keepAccepted(std::vector<TrainingImage*>& images, ClassifierInterface& cc){
+    std::vector<TrainingImage*> kept;
+    for(size_t i=0;i<images.size();i++){
+        if( cc.isFace(*(images[i]->_ii))==1 ) kept.push_back(images[i]);
+        else delete images[i];
+    }
+    images.swap(kept);
+}

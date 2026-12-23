@@ -1,3 +1,6 @@
-#coding:utf-8:
+#coding:utf-8
 
-DATASET_PATH = "/home/daniel/Projects/faces-rec/dataset"
+import os
+
+PROJECT_PATH = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DATASET_PATH = os.path.join(PROJECT_PATH, "dataset")

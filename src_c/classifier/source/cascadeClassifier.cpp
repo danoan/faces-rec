@@ -1,45 +1,21 @@
 #include "../headers/cascadeClassifier.h"
 
-int CascadeClassifier::isFace(IntegralImage &ii, Subwindow &sw, double ac){
-    
-    std::vector<Classifier>::iterator it;
-    for(it=_classifiers.begin();it!=_classifiers.end();it++){
-        if( (*it).isFace(ii,sw,ac)!=1 ){
-            return 0;
+#include <iomanip>
+#include <stdexcept>
+
+static const std::string FILE_VERSION = "faces-rec-cascade-2";
+
+bool CascadeClassifier::evaluate(const IntegralImage &ii, const Subwindow &sw, double ac, double* score) const{
+    double total=0;
+    for(size_t i=0;i<_classifiers.size();i++){
+        if( !_classifiers[i].evaluate(ii,sw,ac,score) ){
+            return false;
         }
+        total+=*score;
     }
 
-    return 1;    
-}
-
-int CascadeClassifier::isFace(IntegralImage &ii, double ac){
-    Point wr;
-    wr.x=Config::ARDIS_WIDTH;
-    wr.y=Config::ARDIS_HEIGHT;
-
-    Subwindow sw (0,0,wr,1,1);  
-    return isFace(ii,sw,ac);    
-}
-
-int CascadeClassifier::isFace(IntegralImage& ii, Subwindow& sw){
-    // printf("IS FACE CASCADE\n");
-    std::vector<Classifier>::iterator it;
-    for(it=_classifiers.begin();it!=_classifiers.end();it++){
-        if( (*it).isFace(ii,sw)!=1 ){
-            return 0;
-        }
-    }
-
-    return 1;
-}
-
-int CascadeClassifier::isFace(IntegralImage& ii){
-    Point wr;
-    wr.x=Config::ARDIS_WIDTH;
-    wr.y=Config::ARDIS_HEIGHT;
-
-    Subwindow sw (0,0,wr,1,1);        
-    return isFace(ii,sw);
+    *score = _classifiers.empty() ? 0 : total/_classifiers.size();
+    return true;
 }
 
 void CascadeClassifier::resize(double factor){
@@ -51,14 +27,24 @@ void CascadeClassifier::resize(double factor){
 
 void CascadeClassifier::save(std::string path){
     std::ofstream ofs(path.c_str());
-    ofs << (*this);
+    ofs << FILE_VERSION << '\n' << std::setprecision(17) << (*this);
     ofs.close();
+    if(!ofs) throw std::runtime_error("Cascade could not be written: " + path);
 }
 
 void CascadeClassifier::load(std::string path){
     std::ifstream ifs(path.c_str());
+    if(!ifs) throw std::runtime_error("Cascade could not be opened: " + path);
+
+    std::string version;
+    ifs >> version;
+    if(version!=FILE_VERSION){
+        throw std::runtime_error(path + " is not a version 2 cascade. Cascades trained before the features were normalised have to be trained again.");
+    }
+
+    _classifiers.clear();
     ifs >> (*this);
-    ifs.close();    
+    if(!ifs || _classifiers.empty()) throw std::runtime_error("Cascade is damaged: " + path);
 }
 
 std::ostream& operator<<(std::ostream& os, const CascadeClassifier& cc){
@@ -73,7 +59,7 @@ std::ostream& operator<<(std::ostream& os, const CascadeClassifier& cc){
 std::istream& operator>>(std::istream& is, CascadeClassifier& cc){
     int size;
     is >> size;
-    for(register int i=0;i<size;i++){
+    for(register int i=0;i<size && is;i++){
         Classifier c;
         is >> c;
         cc._classifiers.push_back(c);

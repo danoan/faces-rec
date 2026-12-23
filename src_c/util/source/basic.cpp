@@ -22,10 +22,9 @@ void startClock(){
 
 void stopClock(std::string testName){
     gettimeofday(&stop,NULL);
-    ulong seg = (stop.tv_sec-start.tv_sec); 
-    ulong useg = (stop.tv_usec-start.tv_usec);  
+    double seg = (stop.tv_sec-start.tv_sec) + (stop.tv_usec-start.tv_usec)/1e6;
 
-    printf("TEMPO EXECUCAO (%s): %lu.%lu seg\n",testName.c_str(), seg,useg);        
+    printf("TEMPO EXECUCAO (%s): %.3f seg\n",testName.c_str(),seg);
 }
 
 void Logger::init(std::string folder){

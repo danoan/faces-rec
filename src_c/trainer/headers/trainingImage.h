@@ -7,7 +7,7 @@
 #include "../../feature/headers/libfeature.h"
 #include "../../classifier/headers/integralImage.h"
 
-#define MAX_FEATURE_VALUE 1048576 //64*64*256 Para um ardis de 64x64
+#define MAX_FEATURE_VALUE 1e30 //Marks the values that were not computed yet
 
 #define SCENE 0
 #define FACE 1
@@ -21,7 +21,7 @@ public:
     int _features_number;
 
     bool _has_buffer;
-    std::vector<ulong> _ii_buffer;  //if has_buffer is true, it puts the integral values here
+    std::vector<double> _ii_buffer;  //if has_buffer is true, it puts the feature values here
 
     TrainingImage(std::string imagePath, ulong tt, bool has_buffer, int features_number);
     TrainingImage(ulong** data, Point size, ulong tt);
@@ -29,11 +29,11 @@ public:
         // printf("DESTROY TRAINNING\n");
         delete _ii;
     }
-    unsigned long int filter(FeatureMask& fm);
+    double filter(const FeatureMask& fm);
 
 
 	static void asPlainVector(PlainWriter<ulong>& pw, const TrainingImage& ti);
-	static TrainingImage fromPlainVector(PlainWriter<ulong>& pw);
+	static TrainingImage* fromPlainVector(PlainWriter<ulong>& pw);
 };
 
 #endif

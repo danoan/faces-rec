@@ -1,29 +1,23 @@
 #ifndef __SUBWINDOW_GENERATOR__
 #define __SUBWINDOW_GENERATOR__
 
-#include <cstdio>
-#include <cstdlib>
-#include <string>
-#include <math.h>
 #include <vector>
 
-#include "../../util/headers/image.h"
 #include "../../util/headers/basic.h"
 
 class SubwindowGenerator{
 public:
-	std::string _img_path;
-	
 	Point _img_size;
-	Point _wr;
+	Point _wr;			//Size of the images the classifier was trained with
 
-	ulong _shift_step;
-	double _ce0;
-	double _ce_max;
+	int _shift_step;	//In pixels of a window of size _wr. It grows with the window
+	double _ce0;		//Scale of the smallest window
+	double _ce_max;		//Scale of the largest window that fits in the image
 
-	SubwindowGenerator(){};
-	SubwindowGenerator(std::string img_path,Point wr,ulong shift_step);
+	/*min_face: width and height, in pixels, of the smallest window. It cannot be smaller than wr*/
+	SubwindowGenerator(Point img_size, Point wr, int shift_step, int min_face);
 
+	/*Windows of ng different sizes, from the smallest to the largest. If ng is 0, of every size*/
 	std::vector<Subwindow> generateSubwindows(int ng);
 };
 
