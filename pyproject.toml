@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "faces-rec"
+version = "1.0.0"
+description = "Face detection (Viola-Jones) and recognition (eigenfaces)"
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = ["numpy>=1.22","pillow>=10.1"]
+
+[project.scripts]
+faces = "faces.cli:main"
+
+[tool.setuptools]
+packages = ["facedetect","facerec","faces"]
+
+[tool.setuptools.package-dir]
+facedetect = "libs/facedetect/facedetect"
+facerec = "libs/facerec/facerec"
+faces = "apps/faces/faces"
+
+[tool.setuptools.package-data]
+facedetect = ["data/*"]
