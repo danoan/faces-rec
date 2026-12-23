@@ -32,7 +32,7 @@ private:
     int _firstClassifierScenesCrops;
 
     int _theEnd;
-    int _totalRead;
+    long _totalRead;
 
     int chargeBuffer(std::vector<TID>& vtid, std::vector<TID>& buffer, int n);
 
@@ -43,8 +43,8 @@ public:
 
     int loadAndStoreFaces(std::string dir_path,int n,TrainingSet& ts);
     int loadScenes(std::string dir_path,std::vector<TID>& vtid);
-    int generateCrops(std::vector<TID>& vtid,int imgIndex, int ncrops, int& totalGen, void* vp );
-    int addSceneCrops(std::vector<TID>& vtid,std::vector<TID>& buffer,int n,TrainingSet& ts, void* vp);
+    int generateCrops(std::vector<TID>& vtid,int imgIndex, int ncrops, int& totalGen, const ClassifierInterface* cc);
+    int addSceneCrops(std::vector<TID>& vtid,std::vector<TID>& buffer,int n,TrainingSet& ts, const ClassifierInterface* cc);
 
     int resetSets(int stage, ClassifierInterface& cc);
 

@@ -47,16 +47,6 @@ void Classifier::resize(double factor){
     }
 }
 
-namespace ClassifierCheckFunctions{
-    int checkData(ulong** data, Point size, void* vp){
-        if(vp==NULL){return 1;}
-
-        ClassifierInterface* cc = (ClassifierInterface*) vp;
-        IntegralImage ii(data,size,false);
-        return cc->isFace(ii);
-    }
-}
-
 std::ostream& operator<<(std::ostream& os, const Hypothesy& h){
     os << h._threshold << '\n';
     os << h._direction << '\n';

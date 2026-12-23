@@ -5,9 +5,8 @@
 #include <sstream>
 #include <thread>
 
-//The first stages have to be fast: few features, even if they let more scenes pass
+//The first stages see every window, so they have to be fast: they stop with few features, even if they let more scenes pass
 static const int FIRST_STAGES = 5;
-static const int FIRST_STAGES_MAX_FEATURES[FIRST_STAGES] = {3,6,10,16,20};
 static const double FIRST_STAGES_MAX_FP_RATE = 0.7;
 
 //A stage that lets this share of the scenes pass is not worth keeping
@@ -41,10 +40,11 @@ Trainer::Trainer(TrainerSetManager* tsm):_tsm(tsm),_stage_number(0),_fp_rate(1.0
 
 Classifier Trainer::trainStage(double min_detection, StageRates& rates){
     bool first = _stage_number<FIRST_STAGES;
-    int max_features = first ? FIRST_STAGES_MAX_FEATURES[_stage_number] : Config::CLASSIFIER_MAX_HYPOTHESIS_PER_STAGE;
+    int max_features = Config::CLASSIFIER_MAX_HYPOTHESIS_PER_STAGE;
     double max_fp = first ? std::max(FIRST_STAGES_MAX_FP_RATE,_max_fp_rate) : _max_fp_rate;
 
     _ct.initTable(_tsm->trs());
+    _ct.sortImages(_facesFactory._facesFeatures,_tsm->trs(),std::max(1,Config::CUDA_CPU_THREADS));
 
     Classifier stage;
     while( (int) stage._hypothesis.size()<max_features && keepTraining(stage) ){
@@ -75,6 +75,7 @@ CascadeClassifier Trainer::startTrainingCascade(){
         StageRates rates;
         Classifier stage = trainStage(min_detection,rates);
         stopClock("STAGE");
+        fflush(stdout);
 
         if(stage._hypothesis.empty() || rates.fp>USELESS_FP_RATE){
             printf("STOP: stage %d cannot reject scenes while recognising %.4f of the faces\n",_stage_number,min_detection);
@@ -120,7 +121,7 @@ bool Trainer::keepTraining(Classifier& cl){
             for(int from=next.fetch_add(CHUNK); from<(int) features.size(); from=next.fetch_add(CHUNK)){
                 int to = std::min(from+CHUNK,(int) features.size());
                 for(int i=from;i<to;i++){
-                    TableItem item = _ct.getBestTableItem(features[i],_tsm->trs(),rows);
+                    TableItem item = _ct.sorted() ? _ct.getBestTableItem(i,features[i],_tsm->trs()) : _ct.getBestTableItem(features[i],_tsm->trs(),rows);
                     if(item._error<best[t]._error){
                         best[t] = item;
                         best_feature[t] = i;

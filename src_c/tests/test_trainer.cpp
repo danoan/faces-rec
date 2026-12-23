@@ -32,9 +32,18 @@ static void testBestThreshold(){
         ClassificationTable table;
         table.initTable(ts);
         std::vector<ClassificationTable::Row> rows;
+        std::vector<FeatureMask> features(3,fm);
+        table.sortImages(features,ts,2);
+        CHECK(table.sorted());
 
         for(int step=0;step<3;step++){
             TableItem best = table.getBestTableItem(fm,ts,rows);
+
+            //Sorting only once for all the rounds has to give the same cut
+            TableItem again = table.getBestTableItem(2,fm,ts);
+            CHECK_NEAR(again._error,best._error,1e-12);
+            CHECK(again._direction==best._direction);
+            CHECK_NEAR(again._filter_value,best._filter_value,1e-12);
 
             double smallest=1, claimed=0;
             std::vector<double> cuts(1,100.0);
@@ -94,7 +103,7 @@ static void testCrops(const std::string& folder){
     std::set<std::pair<ulong,ulong> > seen;
     int total=0, read=0, theEnd=0;
     while(theEnd==0){
-        total+=tid.loadNextCrops(3,read,theEnd,ClassifierCheckFunctions::checkData,NULL);
+        total+=tid.loadNextCrops(3,read,theEnd,NULL);
         for(std::list<ulong**>::iterator it=tid._crops.begin();it!=tid._crops.end();it++) seen.insert(std::make_pair((*it)[0][0],(*it)[23][23]));
     }
     CHECK(total==8);
@@ -104,11 +113,42 @@ static void testCrops(const std::string& folder){
     Picture n = Picture::noise(24,24);
     n.enlarged(2).write(folder+"/double.pgm");
     TID half(folder+"/double.pgm",point(48,48),2);
-    CHECK(half.loadNextCrops(5,read,theEnd,ClassifierCheckFunctions::checkData,NULL)==1);
+    CHECK(half.loadNextCrops(5,read,theEnd,NULL)==1);
     std::unique_ptr<IntegralImage> ii(n.integral());
     ulong** crop = half._crops.front();
     for(int y=0;y<24;y++) for(int x=0;x<24;x++) CHECK(crop[y][x]==ii->_data[y][x]);
     half.release();
+
+    //A crop found inside of the photo is accepted when it is looked at alone too, and none is forgotten
+    Picture big = Picture::noise(50,40);
+    big.write(folder+"/filter.pgm");
+    CascadeClassifier cc;
+    Classifier stage;
+    Hypothesy h1(0.2,-1,1,FeatureMask(createMaskM2V(point(12,10)),point(5,7)));
+    stage.addHypothesy(h1);
+    cc.addClassifier(stage);
+
+    int expected=0;
+    for(int y=0;y<=16;y++) for(int x=0;x<=26;x++){
+        Picture w(24,24);
+        for(int a=0;a<24;a++) for(int b=0;b<24;b++) w.at(b,a)=big.at(x+b,y+a);
+        std::unique_ptr<IntegralImage> alone(w.integral());
+        expected+=cc.isFace(*alone);
+    }
+    TID filtered(folder+"/filter.pgm",point(50,40),1);
+    int accepted=0, looked=0;
+    theEnd=0;
+    while(theEnd==0){
+        accepted+=filtered.loadNextCrops(7,read,theEnd,&cc);
+        looked+=read;
+        for(std::list<ulong**>::iterator it=filtered._crops.begin();it!=filtered._crops.end();it++){
+            IntegralImage alone(*it,point(24,24));
+            CHECK(cc.isFace(alone)==1);
+        }
+    }
+    CHECK(looked==27*17);
+    CHECK(expected>0 && expected<looked);
+    CHECK(accepted==expected);
 }
 
 static void testSetsStaySeparate(const std::string& folder){

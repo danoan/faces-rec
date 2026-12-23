@@ -84,10 +84,10 @@ int TrainerSetCrop::chargeBuffer(std::vector<TID>& vtid, std::vector<TID>& buffe
     return 1;
 }
 
-int TrainerSetCrop::generateCrops(std::vector<TID>& vtid,int imgIndex, int ncrops, int& totalGen, void* vp ){
+int TrainerSetCrop::generateCrops(std::vector<TID>& vtid,int imgIndex, int ncrops, int& totalGen, const ClassifierInterface* cc){
     int theEnd;
     int windowsRead = 0;
-    totalGen = vtid[imgIndex].loadNextCrops(ncrops,windowsRead,theEnd,ClassifierCheckFunctions::checkData,vp);
+    totalGen = vtid[imgIndex].loadNextCrops(ncrops,windowsRead,theEnd,cc);
 
     _totalRead+=windowsRead;
 
@@ -99,8 +99,8 @@ int TrainerSetCrop::generateCrops(std::vector<TID>& vtid,int imgIndex, int ncrop
     return 1;
 }
 
-int TrainerSetCrop::addSceneCrops(std::vector<TID>& vtid,std::vector<TID>& buffer, int n,TrainingSet& ts, void* vp){
-    printf("BEFORE DIFF:: Scenes %d N %d TOTAL READ: %d \n",(int) ts._scenes.size(),n,_totalRead);
+int TrainerSetCrop::addSceneCrops(std::vector<TID>& vtid,std::vector<TID>& buffer, int n,TrainingSet& ts, const ClassifierInterface* cc){
+    printf("BEFORE DIFF:: Scenes %d N %d TOTAL READ: %ld \n",(int) ts._scenes.size(),n,_totalRead);
 
     int total = 0;
     int diff = n - total;
@@ -119,7 +119,7 @@ int TrainerSetCrop::addSceneCrops(std::vector<TID>& vtid,std::vector<TID>& buffe
         if(Config::CLASSIFIER_SET_CROP_ELEMENTS_PER_WINDOW<diff) wantGen = Config::CLASSIFIER_SET_CROP_ELEMENTS_PER_WINDOW;
         else wantGen = diff;
 
-        if( generateCrops(buffer,img_index,wantGen,totalGen,vp)==1 ){
+        if( generateCrops(buffer,img_index,wantGen,totalGen,cc)==1 ){
             total+=totalGen;
             ts.addScene(buffer[img_index]);
             buffer[img_index].freeCrops();
@@ -147,6 +147,6 @@ int TrainerSetCrop::resetSets(int stage, ClassifierInterface& cc){
     }
     addSceneCrops(_tid_validation,_buffer_validation,_ncropsScenesValidation - (int) _vas._scenes.size(),_vas,&cc);
 
-    Logger::debug->log("TOTAL IMAGES READ: %d\n",_totalRead);
+    Logger::debug->log("TOTAL IMAGES READ: %.0f\n",(double) _totalRead);
     return 1;
 }
