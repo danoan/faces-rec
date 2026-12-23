@@ -3,17 +3,31 @@
 #include <algorithm>
 #include <memory>
 
-double overlap(const Detection& a, const Detection& b){
+static double commonArea(const Detection& a, const Detection& b){
 	double w = std::min(a.x+a.w,b.x+b.w) - std::max(a.x,b.x);
 	double h = std::min(a.y+a.h,b.y+b.h) - std::max(a.y,b.y);
-	if(w<=0 || h<=0) return 0;
+	return w<=0 || h<=0 ? 0 : w*h;
+}
 
-	double common = w*h;
+static const double MAX_INSIDE = 0.5;
+
+/*Counting only the windows, a nose would sometimes win over its face. Chosen on the validation photos of LFW*/
+static bool betterSupport(const Detection& a, const Detection& b){
+	double sa=1.0*a.merged*a.w, sb=1.0*b.merged*b.w;
+	return sa!=sb ? sa>sb : a.score>b.score;
+}
+
+static bool betterScore(const Detection& a, const Detection& b){
+	return a.score>b.score;
+}
+
+double overlap(const Detection& a, const Detection& b){
+	double common = commonArea(a,b);
 	return common/(1.0*a.w*a.h + 1.0*b.w*b.h - common);
 }
 
 std::vector<Detection> suppressOverlaps(std::vector<Detection> detections, double max_overlap){
-	std::stable_sort(detections.begin(),detections.end(),[](const Detection& a, const Detection& b){return a.score>b.score;});
+	std::stable_sort(detections.begin(),detections.end(),betterScore);
 
 	std::vector<Detection> kept;
 	for(size_t i=0;i<detections.size();i++){
@@ -23,6 +37,21 @@ std::vector<Detection> suppressOverlaps(std::vector<Detection> detections, doubl
 		if(k<kept.size()) kept[k].merged += detections[i].merged;
 		else kept.push_back(detections[i]);
 	}
+	return kept;
+}
+
+std::vector<Detection> suppressNested(std::vector<Detection> detections){
+	std::stable_sort(detections.begin(),detections.end(),betterSupport);
+
+	std::vector<Detection> kept;
+	for(size_t i=0;i<detections.size();i++){
+		const Detection& d = detections[i];
+		size_t k=0;
+		while(k<kept.size() && commonArea(kept[k],d)<=MAX_INSIDE*std::min(1.0*d.w*d.h,1.0*kept[k].w*kept[k].h)) k++;
+		if(k==kept.size()) kept.push_back(d);
+	}
+
+	std::stable_sort(kept.begin(),kept.end(),betterScore);
 	return kept;
 }
 
@@ -53,7 +82,7 @@ std::vector<Detection> Detector::acceptedWindows(const ClassifierInterface& ci, 
 }
 
 std::vector<Detection> Detector::detect(const ClassifierInterface& ci, const IntegralImage& ii, double ac) const{
-	return suppressOverlaps(acceptedWindows(ci,ii,ac),_max_overlap);
+	return suppressNested( suppressOverlaps(acceptedWindows(ci,ii,ac),_max_overlap) );
 }
 
 void drawDetections(const std::string& img_path, const std::vector<Detection>& detections, const std::string& save_path, bool display){

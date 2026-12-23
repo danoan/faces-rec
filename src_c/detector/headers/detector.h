@@ -22,6 +22,13 @@ double overlap(const Detection& a, const Detection& b);
 /*Keeps the best detection of each group of detections that overlap more than max_overlap*/
 std::vector<Detection> suppressOverlaps(std::vector<Detection> detections, double max_overlap);
 
+/*
+A nose or a mouth can also be taken for a face, much smaller than the one it is in, so their overlap is small.
+When more than half of the area of a detection is inside of another, only the best supported of the two is kept:
+the one with the largest windows merged x width.
+*/
+std::vector<Detection> suppressNested(std::vector<Detection> detections);
+
 class Detector{
 private:
 	int _ng;
