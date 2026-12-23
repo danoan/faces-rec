@@ -1,7 +1,7 @@
 #coding:utf-8
 #!/usr/bin/python
 
-import imglib,misc,mathlib,config
+from . import imglib,misc,mathlib,config
 
 class Experiment():
 	def setup(self):
@@ -10,65 +10,44 @@ class Experiment():
 	def run(self):
 		pass
 
-	def match_images(self,db_name,np,Px,Py,len_test_imgs=2):
+	def match_images(self,db_name,np,Px,Py,len_test_imgs=2,owners=None):
 		"""
 			db_name: Name of the image Database
 			np: Number of images per unique person
 			Px: Database Images Projected on to the eigenspace
 			Py: Test Images Projected on to the eigenspace
+			owners: Person of each test image. If None, each person has len_test_imgs images, one after the other
 		"""
 
-		rate_correct = 0
-		step_correct = 1.0/Py.shape[1]
-		print "Match Images Test for database: %s" % (db_name,)
+		correct = 0
+		print("Match Images Test for database: %s" % (db_name,))
 		for cy in range(0,Py.shape[1]):
-			y = Py[:,cy]
-			min_d = None
-			min_im = None
-			im = 0
-			for cx in range(0,Px.shape[1]):
-				x = Px[:,cx]
-				d = mathlib.get_distance(x,y)
-				if min_d is None:	
-					min_d = d
-					min_im = im
-				elif d<min_d:
-					min_d = d
-					min_im = im
+			min_im,_ = self.closest(Px,Py[:,cy])
+			owner = owners[cy] if owners else cy//len_test_imgs+1
+			identified = min_im//np+1
 
-				im+=1
+			if owner==identified:
+				correct+=1
+			print("Image %d (%d) : Closest one: Person %d" % (cy+1,owner,identified))
 
-			if( (cy/len_test_imgs+1)==min_im/np+1 ):
-				rate_correct+=step_correct
+		rate_correct = 1.0*correct/Py.shape[1]
+		print("Correct: %.2f \n Incorrect: %.2f" % (rate_correct,1-rate_correct))
+		return rate_correct
 
-			print len(Px),len(Py)
-			print "Image %d (%d) : Closest one: Person %d" % (cy+1,cy/len_test_imgs+1,min_im/np+1)	
-
-		print "Correct: %.2f \n Incorrect: %.2f" % (rate_correct,1-rate_correct)
+	def closest(self,Px,y):
+		"""Index of the column of Px that is the closest to y, and its distance"""
+		distances = [mathlib.get_distance(Px[:,cx],y) for cx in range(0,Px.shape[1])]
+		min_im = min(range(0,len(distances)),key=distances.__getitem__)
+		return min_im,distances[min_im]
 
 	def match_rtcl(self,metadb,rtcl,Px):
 		"""
-			db_name: Name of the image Database
-			np: Number of images per unique person
+			metadb: What each column of Px is
+			rtcl: Test cases. The vector of each one is its image projected on to the eigenspace
 			Px: Database Images Projected on to the eigenspace
-			Py: Test Images Projected on to the eigenspace
 		"""
-
 		for rtc in rtcl:
-			y = rtc["vector"]
-			min_d = None
-			min_im = None
-			im = 0
-			for cx in range(0,Px.shape[1]):
-				x = Px[:,cx]
-				d = mathlib.get_distance(x,y)
-				if min_d is None:	
-					min_d = d
-					min_im = cx
-				elif d<min_d:
-					min_d = d
-					min_im = cx
-
+			min_im,min_d = self.closest(Px,rtc["vector"])
 			rtc["match_image"] = metadb[min_im]["image_name"]
 			rtc["person_identified"] = metadb[min_im]["person_owner"]
 			rtc["distance"] = min_d
@@ -92,7 +71,7 @@ class Experiment1(Experiment):
 
 	def run(self):
 		Px,Py = mathlib.run_PCA(self.X,self.Y)
-		self.match_images("my_database",2,Px,Py)
+		self.rate = self.match_images("my_database",2,Px,Py,owners=[1,1,2,2,1,2])
 		return self
 
 
@@ -122,103 +101,76 @@ class Experiment2(Experiment):
 
 
 class Experiment3(Experiment):
+	"""
+		Some people are not in the database, and should be said to be unknown: the ones whose distance to the
+		closest image is above a threshold. The threshold is chosen with some people (p_cal) and one image of
+		each person of the database (cl), and tested with other people (p_uk) and other images (tl).
+	"""
+	N_EIGENFACES = 20
+
 	def setup(self):
-		p_index = [i for i in range(1,41)]	#All indices from 1 to 40	
-		
 		p_uk = [7,13,19,23,31]		#People indexes that will not be in database
-		p_db = filter(lambda x: not(x in p_uk),p_index )	#Remove unknown indices from all indexes
+		p_cal = [3,11,17,27,37]		#Nor will these, used to choose the threshold
+		p_db = [p for p in range(1,41) if p not in p_uk+p_cal]
 
 		tl = [3,7]	#Image Indexes used as Test (not included in the database)	
+		cl = [5]	#Image Indexes used to choose the threshold (not included in the database)
 		ni = 10		#Number of Images per person
-		np = ni - len(tl)
-		self.X,self.Y,self.metadb,self.rtcl = misc.create_image_database_3( "%s/att_faces" % (config.DATASET_PATH,),ni,p_db,p_uk,tl)
+
+		folder = "%s/att_faces" % (config.DATASET_PATH,)
+		self.X,self.Y,self.metadb,self.rtcl = misc.create_image_database_3(folder,ni,p_db,p_uk,tl,skip=cl)
+		_,self.C,_,self.calibration = misc.create_image_database_3(folder,ni,p_db,p_cal,cl,skip=tl)
 
 		return self
 
 	def run(self):
-		Px,Py = mathlib.run_PCA(self.X,self.Y,20) 	#When using X_m and Y_m the result is horrible, but with X and Y are nicer.
+		space = mathlib.Eigenfaces(self.X,self.N_EIGENFACES)
+		Px = space.project(self.X)
 
-		cols = Py.shape[1]
-		for i in range(0,cols):
-			self.rtcl[i]["vector"] = Py[:,i]
+		for images,cases in ((self.C,self.calibration),(self.Y,self.rtcl)):
+			projected = space.project(images)
+			for i,case in enumerate(cases):
+				case["vector"] = projected[:,i]
+			self.match_rtcl(self.metadb,cases,Px)
 
-		self.rtcl = self.match_rtcl(self.metadb,self.rtcl,Px)
-		self.print_results(self.rtcl)
+		self.threshold = mathlib.choose_threshold(
+			[(r["distance"],r["person_owner"]==r["person_identified"]) for r in self.calibration if not r["unknown"]],
+			[r["distance"] for r in self.calibration if r["unknown"]] )
+
+		self.print_results(self.rtcl,self.threshold)
 		imglib.draw_results(self.rtcl)	
 		return self
 
-	def print_results(self,rtcl):
-		total = len(rtcl)
-		total_db = 0
-		total_uk = 0
-		correct_db = 0
-		correct_uk = 0
-		
-		correct_high_d = 0
-		incorrect_low_d = 1e10
-		unknown_low_d = 1e10
+	def print_results(self,rtcl,threshold):
+		correct = {False:0,True:0}		#The key tells if the person is unknown
+		total = {False:0,True:0}
+		distances = {"Correct":[],"Incorrect":[],"Unknown":[]}
 
-		correct_sum_d = 0
-		incorrect_sum_d = 0
-		unknown_sum_d = 0
-
-		TH_UNKNOWN = 28267208.01
-
-		print "Match Results \n"
+		print("Match Results (threshold %.2f)\n" % (threshold,))
 		for r in rtcl:
-			s= "Person %d identified as %d (%s) with distance %.2f \t" % (r["person_owner"],r["person_identified"],r["match_image"],r["distance"])
+			refused = r["distance"]>threshold
+			right_person = r["person_owner"]==r["person_identified"]
+			right = refused if r["unknown"] else (right_person and not refused)
 
-			if not r["unknown"]:
-				total_db+=1		
+			total[r["unknown"]]+=1
+			if right:
+				correct[r["unknown"]]+=1
+			distances["Unknown" if r["unknown"] else ("Correct" if right_person else "Incorrect")].append(r["distance"])
 
-				if r["distance"] > TH_UNKNOWN:
-					print "%s %s" % (s,"unknown")
-					continue
+			print("Person %d identified as %d (%s) with distance %.2f \t %s" % (r["person_owner"],r["person_identified"],r["match_image"],r["distance"],"unknown" if refused else ("correctly" if right else "incorrectly")))
 
-				if r["person_owner"]==r["person_identified"]:
-					correct_db+=1
+		self.right_db = 1.0*correct[False]/total[False]
+		self.right_uk = 1.0*correct[True]/total[True]
+		self.right = 1.0*(correct[False]+correct[True])/len(rtcl)
 
-					correct_sum_d += r["distance"]
-					if correct_high_d < r["distance"]:
-						correct_high_d = r["distance"]
+		print("**Database People**\n# Test Images: %d \n%% Right %.2f \n" % (total[False],self.right_db))
+		print("**Unknown People**\n# Test Images: %d \n%% Right %.2f \n" % (total[True],self.right_uk))
+		print("**General Results**\n# Test Images: %d \n%% Right %.2f \n" % (len(rtcl),self.right))
 
-					print "%s %s" % (s,"correctly")
-				else:
-					incorrect_sum_d += r["distance"]
-					if incorrect_low_d > r["distance"]:
-						incorrect_low_d = r["distance"]
-
-					print "%s %s" % (s,"incorrectly")
-			else:
-				if r["distance"] >= TH_UNKNOWN:
-					print "%s %s" % (s,"unknown")
-					correct_uk+=1
-				else:
-					print "%s %s" % (s,"incorrectly")
-
-				unknown_sum_d += r["distance"]
-				if unknown_low_d > r["distance"]:
-					unknown_low_d = r["distance"]
-
-		correct = correct_db+correct_uk
-		total_uk = total - total_db
-
-		print "**Database People**\n"
-		print "# Test Images: %d \n%% Right %.2f \n" % (total_db,1.0*correct_db/total_db)
-
-		print "**Unknown People**\n"
-		print "# Test Images: %d \n%% Right %.2f \n" % (total_uk,1.0*correct_uk/total_uk)
-
-		print "**General Results**"
-		print "# Test Images: %d \n%% Right %.2f \n" % (total,1.0*correct/total)
-		
-		print "Correct Higher Distance: %.2f" % (correct_high_d,)
-		print "Incorrect Lower Distance %.2f" % (incorrect_low_d,)
-		print "Unknown Lower Distance %.2f" % (unknown_low_d,)
-
-		print "Correct Average Distance: %.2f" % (correct_sum_d/correct_db,)
-		print "Incorrect Average Distance %.2f" % (incorrect_sum_d/(total_db-correct_db),)
-		print "Unknown Average Distance %.2f" % (unknown_sum_d/total_uk,)
+		for name in ("Correct","Incorrect","Unknown"):
+			d = distances[name]
+			if d:
+				print("%s Distance: lowest %.2f average %.2f highest %.2f" % (name,min(d),sum(d)/len(d),max(d)))
 
 		return self
 
@@ -240,8 +192,5 @@ class ExperimentFriends(Experiment):
 		return self	
 
 if __name__=="__main__":
-	#Executed as a main file
+	#From the src_python folder: python3 -m pca.experiments
 	Experiment3().setup().run()
-else:
-	#Used as an import from another python file
-	pass

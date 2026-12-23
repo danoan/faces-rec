@@ -1,28 +1,18 @@
 #coding:utf-8
 
 import numpy as np
-import Image
-import imglib
-import math
+
+from . import imglib
+
+def to_columns(paths):
+	'''Reads the images and returns a matrix that has one of them in each column'''
+	return np.array( [imglib.read_rvector(p) for p in paths],dtype=np.float64 ).T
 
 '''
-Given a folder, reads all the JPG files as Images, converts each of
-them in row vectors and returns a list with all the row vectors
+Given a folder with the files img_1.jpg to img_n.jpg, returns the matrix of image columns
 '''
 def create_image_database(folder,n):
-	k = 1
-	X = None
-	while k<=n:
-		img = Image.open("%s/img_%d.jpg" % (folder,k))
-		if X is None:
-			X = np.array( [imglib.img_to_rvector(img)] )
-		else:
-			X = np.append(X,[imglib.img_to_rvector(img)],axis=0)
-		k+=1
-
-	return X.T
-
-
+	return to_columns( ["%s/img_%d.jpg" % (folder,k) for k in range(1,n+1)] )
 
 
 '''
@@ -43,28 +33,8 @@ tl: list of image indexes. These ones will not be use as the database,
 	but as the test database
 '''
 def create_image_database_2(folder,p,n,tl):
-	X = None
-	Y = None
-	for pi in range(1,p+1):
-		k = 1
-		while k<=n:
-			img = Image.open("%s/s%d/%d.pgm" % (folder,pi,k))
-
-			if k in tl:
-				#Used as test Image
-				if Y is None:
-					Y = np.array( [imglib.img_to_rvector(img)] )
-				else:
-					Y = np.append(Y,[imglib.img_to_rvector(img)],axis=0)
-			else:
-				#Used as Database Image
-				if X is None:
-					X = np.array( [imglib.img_to_rvector(img)] )
-				else:
-					X = np.append(X,[imglib.img_to_rvector(img)],axis=0)
-			k+=1
-
-	return X.T,Y.T
+	X,Y,_,_ = create_image_database_3(folder,n,range(1,p+1),[],tl)
+	return X,Y
 
 '''
 	n: Number of image per person
@@ -72,62 +42,38 @@ def create_image_database_2(folder,p,n,tl):
 	p_uk: List of people indexes will not be at the database
 	tl: List of image indexes (for all database people) that it will be used
 		as test images
+	skip: List of image indexes (for all database people) that are not used at all
 
 	Return
 	X: Database image column vectors
-	rtcl: Recognition Test Cases List
+	Y: Test image column vectors
+	metadb: What each column of X is
+	rtcl: Recognition Test Cases List, what each column of Y is
 '''
-def create_image_database_3(folder,n,p_db,p_uk,tl):
-	X = None
-	Y = None
+def create_image_database_3(folder,n,p_db,p_uk,tl,skip=()):
 	metadb = []
 	rtcl = []
 
 	#Database People
 	for p in p_db:
-		k=1
-		while k<=n:
+		for k in range(1,n+1):
 			f_str = "%s/s%d/%d.pgm" % (folder,p,k)
-			img = Image.open(f_str)			
-			if k in tl:
-				#Used as test Image
-				vc = np.array( [imglib.img_to_rvector(img)] )
-				rtcl.append( create_rtc(ti=f_str,po=p,ii=k,uk=False) ) 
-
-				if Y is None:
-					Y = np.array( [imglib.img_to_rvector(img)] )
-				else:
-					Y = np.append(Y,[imglib.img_to_rvector(img)],axis=0)				
-			else:				
-				#Used as Database Image
+			if k in skip:
+				continue
+			elif k in tl:
+				rtcl.append( create_rtc(ti=f_str,po=p,ii=k,uk=False) )
+			else:
 				metadb.append( create_metadb(im=f_str,po=p,ii=k) )
-				img_v = imglib.img_to_rvector(img)
-				if X is None:
-					X = np.array( [img_v] )
-				else:
-					X = np.append(X,[img_v],axis=0)
-
-			k+=1		
-
-	db_images = len(p_db)*( n-len(tl) )
-	test_images = len(p_uk)*n + len(p_db)*( len(tl) )
 
 	#Unknown People
 	for p in p_uk:
-		for k in range(1,11):
+		for k in range(1,n+1):
 			f_str = "%s/s%d/%d.pgm" % (folder,p,k)
-			img = Image.open(f_str)
+			rtcl.append( create_rtc(ti=f_str,po=p,ii=k,uk=True) )
 
-			vc = np.array( [imglib.img_to_rvector(img)] )			
-			rtcl.append( create_rtc(ti=f_str,po=p,ii=k,uk=True) ) 
-
-			if Y is None:
-				Y = np.array( [imglib.img_to_rvector(img)] )
-			else:
-				Y = np.append(Y,[imglib.img_to_rvector(img)],axis=0)							
-
-
-	return X.T,Y.T,metadb,rtcl
+	X = to_columns( [m["image_name"] for m in metadb] )
+	Y = to_columns( [r["test_image"] for r in rtcl] )
+	return X,Y,metadb,rtcl
 
 
 def create_rtc(ti=None,mi=None,po=None,pi=None,ii=None,di=None,uk=None,vc=None):
@@ -135,5 +81,3 @@ def create_rtc(ti=None,mi=None,po=None,pi=None,ii=None,di=None,uk=None,vc=None):
 
 def create_metadb(im=None,po=None,ii=None):
 	return {"image_name":im,"person_owner":po,"image_index":ii}
-
-	
