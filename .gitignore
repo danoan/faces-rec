@@ -2,3 +2,10 @@ src_c/build/
 log/
 __pycache__/
 *.pyc
+
+# Downloaded or generated, see README.md
+dataset/downloads/
+dataset/att_faces/
+dataset/lfw/
+dataset/SUN2012/
+dataset/24x24/
