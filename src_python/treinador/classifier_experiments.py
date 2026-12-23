@@ -85,7 +85,7 @@ def load_state():
 
 def send_message(subject,msg):
 	url = "https://mandrillapp.com/api/1.0/messages/send.json"
-	data = {'key':'dLvJBwxABLl7dPtaA353BQ',
+	data = {'key':os.environ['MANDRILL_API_KEY'],
 			'message[from_email]':'digaxisproducoes@gmail.com',
 			'message[to][0][email]':'danoan2008@gmail.com',
 			'message[to][0][name]':'Xis Produções',
