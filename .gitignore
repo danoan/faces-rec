@@ -1,4 +1,6 @@
-src_c/build/
+build/
+*.egg-info/
+_native*.so
 log/
 __pycache__/
 *.pyc
