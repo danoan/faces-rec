@@ -25,6 +25,7 @@ on the photos. Measured with `apps/faces/evaluate.py`, with 5 photos of each per
     experiments         recognition experiments with eigenfaces, apart from the program
     dataset/samples     the few images that the tests use. The datasets that are downloaded go to dataset too
     models              the cascades made by the training
+    docs                documentation of the training programs
     archive             the original code and results of 2013 and 2014, not used any more
 
 In Python:
@@ -43,40 +44,17 @@ To run the tests without installing (they need `numpy` and `pillow`):
 Training the detector (apps/training)
 =====================================
 
-The detector itself is the library in `libs/facedetect`. The programs that train and measure it also need make,
-pkg-config and ImageMagick 6 (on Ubuntu, `libmagickwand-dev`).
+The documentation is in `docs`, starting with [the overview](docs/index.md): how to prepare the images, train and measure
+a detector, what each program does, and how the code is organised. To read it as a site:
+
+    pip install -r docs/requirements.txt
+    mkdocs serve
+
+In short, with make, pkg-config and ImageMagick 6 (on Ubuntu, `libmagickwand-dev`):
 
     cd apps/training
-    make -j8          # programs in build/bin
-    make -j8 test     # tests, on drawn faces
-
-To train it you need photos of faces and photos **without any face**. From LFW (`lfw.tgz`, unpacked in `dataset/lfw`)
-and SUN2012 (`SUN2012pascalformat.tar.gz`, kept in `dataset/downloads`), `prepare_dataset.py` builds the training,
-validation and test folders, with no person or photo in more than one of them (it needs `pillow`):
-
-    python3 apps/training/prepare_dataset.py faces  dataset/lfw dataset/24x24/lfw_sun
-    python3 apps/training/prepare_dataset.py scenes dataset/downloads/SUN2012pascalformat.tar.gz dataset/24x24/lfw_sun
-
-`config/24x24/lfw_sun.conf` reads those folders. The other files in `config` have the folders of other
-computers: change their `PROJECT_PATH`, or delete that line to use this folder.
-
-    cd apps/training
-    build/bin/trainer -c config/24x24/lfw_sun.conf -a 24 -b 24 -s 2 -w 4 -h 4 -m 0.5 -t 0.995 -d 0.9 -f 1e-6 \
-        -n 25 -x 200 -j 5000 -v 1300 -l 5000 -k 5000 -y 5000 -z 1 -F 6
-
-The cascade is saved after each stage in `models/states`. The rates that are printed are measured on
-the validation images. To use a cascade (`-O` is relative to `models`, `-Z` to `dataset`):
-
-    build/bin/detector -O states/NAME -Z /samples/raw_validacao_analise/seinfeld.pgm -M 40 -R
-    build/bin/evaluate ../../models/states/NAME ../../dataset/samples/raw_validacao_analise/labels.txt
-
-`-M` is the smallest face in pixels, `-R` saves the image with the faces in `output/detector`, `-V` opens
-it in a window. `-?` lists every option.
-
-The cascade that the library uses is `libs/facedetect/facedetect/data/cascade_lfw_sun_24x24`.
-
-The cascades that are in `archive/classifiers` are from before the features were normalised, and cannot be loaded any
-more. The CUDA trainer, in `archive/src_c`, still computes the old features and is not built.
+    make -j8          # the programs trainer, detector, evaluate and featureViewer, in build/bin
+    make -j8 test
 
 Recognition experiments (experiments/eigenfaces)
 ================================================

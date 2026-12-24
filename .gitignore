@@ -1,4 +1,5 @@
 build/
+site/
 venv/
 *.egg-info/
 _native*.so

@@ -1,0 +1,199 @@
+# Developer guide
+
+## The code
+
+| Folder of `apps/training` | What it has |
+|---|---|
+| `viola/source` | the `main` of each program |
+| `trainer` | AdaBoost, the stages, and the choice of images |
+| `features` | the list of every feature that the trainer can choose |
+| `util` | options, logs, reading and drawing images |
+| `tests` | the tests |
+| `config` | settings files |
+| `prepare_dataset.py` | makes the folders of images |
+
+What the detector itself needs is in `libs/facedetect/cpp`: `base`, `feature`, `classifier` and `detector`. That library
+has no dependencies and does not read images. Anything that needs ImageMagick or the options goes in `apps/training`.
+
+## The main classes
+
+| Class | What it does |
+|---|---|
+| `Config` (`util`) | the options and folders, as static values. `Config::readInput(argc, argv)` fills them |
+| `Trainer` (`trainer`) | `startTrainingCascade()` trains all the stages, and `keepTraining()` adds one feature |
+| `TrainerSetManager` (`trainer`) | interface that gives the training and validation images, and renews them after each stage |
+| `TrainerSetCrop` (`trainer`) | the one that is used: crops the scenes while it trains |
+| `TrainerSetStatic` (`trainer`) | another one, for scenes that are already cropped, in one folder for each stage. No program uses it |
+| `ClassificationTable` (`trainer`) | the weights of the images, and the best threshold of each feature |
+| `tuneStage` (`trainer`) | how many votes a stage has to ask for, and its rates |
+| `FacesFeatureFactory` (`features`) | the list of features |
+| `CascadeClassifier`, `Classifier`, `Hypothesy` (library) | a cascade, one of its stages, and one of its features with threshold and weight |
+| `IntegralImage` (library) | the image, ready to compute features fast |
+| `Detector` (library) | goes through the windows of an image, and merges the boxes |
+
+In `trainer`, this is what happens: `mainTrainer.cpp` reads the options, creates a `TrainerSetCrop` and gives it to a
+`Trainer`. For each stage, the `Trainer` calls `keepTraining()` and `tuneStage()` until the stage is good enough, saves
+the cascade, and calls `resetSets()` to get harder scenes.
+
+Errors are thrown as `std::runtime_error`, and each `main` prints them and returns 1.
+
+## Find faces from your own C++ program
+
+Use the C interface, `libs/facedetect/cpp/facedetect.h`. It needs no ImageMagick: you give it grey pixels, row by row.
+
+```cpp title="find_faces.cpp"
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+
+#include "facedetect.h"
+
+//find_faces CASCADE PIXELS WIDTH HEIGHT
+int main(int argc, char* argv[]){
+	if(argc!=5) return 1;
+	int width = atoi(argv[3]), height = atoi(argv[4]);
+
+	std::vector<unsigned char> grey(width*height);
+	FILE* f = fopen(argv[2],"rb");
+	if(f==NULL || fread(grey.data(),1,grey.size(),f)!=grey.size()) return 1;
+	fclose(f);
+
+	char error[256];
+	fd_detector* detector = fd_load(argv[1],error,sizeof(error));
+	if(detector==NULL){
+		fprintf(stderr,"%s\n",error);
+		return 1;
+	}
+
+	fd_box* boxes;
+	int n = fd_detect(detector,grey.data(),width,height,40,&boxes,error,sizeof(error));
+	if(n<0){
+		fprintf(stderr,"%s\n",error);
+		return 1;
+	}
+	for(int i=0;i<n;i++) printf("x %d y %d side %d windows %d\n",boxes[i].x,boxes[i].y,boxes[i].w,boxes[i].windows);
+
+	fd_free_boxes(boxes);
+	fd_free(detector);
+	return 0;
+}
+```
+
+From the root of the repository:
+
+```bash
+make -C libs/facedetect
+g++ -Ilibs/facedetect/cpp find_faces.cpp libs/facedetect/build/libfacedetect.a -o find_faces
+convert dataset/samples/raw_validacao_analise/seinfeld.pgm -depth 8 gray:photo.gray
+./find_faces libs/facedetect/facedetect/data/cascade_lfw_sun_24x24 photo.gray 588 285
+```
+
+```text
+x 208 y 138 side 50 windows 38
+x 86 y 98 side 50 windows 44
+x 369 y 135 side 62 windows 31
+x 294 y 188 side 50 windows 11
+x 288 y 52 side 97 windows 1
+x 195 y 198 side 62 windows 1
+```
+
+## Add a program
+
+This one lists the stages of a cascade. Create the file:
+
+```cpp title="viola/source/mainInspect.cpp"
+#include <cstdio>
+#include <stdexcept>
+
+#include "classifier/headers/libclassifier.h"
+
+//inspect CASCADE: how many features each stage has, and the share of votes it asks for
+int main(int argc, char* argv[]){
+    if(argc!=2){
+        fprintf(stderr,"usage: %s cascade\n",argv[0]);
+        return 1;
+    }
+
+    try{
+        CascadeClassifier cascade;
+        cascade.load(argv[1]);
+        for(size_t i=0;i<cascade._classifiers.size();i++){
+            const Classifier& stage = cascade._classifiers[i];
+            printf("stage %d: %d features, accepts from %.3f\n",(int) i,(int) stage._hypothesis.size(),stage._ac);
+        }
+    }catch(const std::exception& e){
+        fprintf(stderr,"%s\n",e.what());
+        return 1;
+    }
+    return 0;
+}
+```
+
+In the `makefile`, add its name to `BIN`, and a line with its `main`:
+
+```makefile
+BIN := $(addprefix build/bin/,detector trainer featureViewer evaluate inspect)
+
+build/bin/inspect: build/viola/source/mainInspect.cpp.o
+```
+
+Then:
+
+```bash
+make -j8
+build/bin/inspect ../../libs/facedetect/facedetect/data/cascade_lfw_sun_24x24
+```
+
+```text
+stage 0: 4 features, accepts from 0.187
+stage 1: 7 features, accepts from 0.228
+stage 2: 5 features, accepts from 0.186
+...
+stage 24: 200 features, accepts from 0.443
+```
+
+New `.cpp` files in `util`, `features` and `trainer` are found by the makefile without changes.
+
+## The cascade file
+
+A text file. The first line, `faces-rec-cascade-2`, is the version of the format, and then come the number of stages and
+the stages. Files without that line, like those in `archive/classifiers`, are refused: they were trained before the
+features were divided by the standard deviation, so their thresholds mean something else.
+
+If you change how a feature is computed, change the version too, and train again.
+
+## Tests
+
+```bash
+make -j8 test
+```
+
+| Test | What it checks |
+|---|---|
+| `test_classifier` | integral image, features, and saving and loading cascades |
+| `test_detector` | how boxes are merged |
+| `test_trainer` | AdaBoost, the rates of a stage, the crops, and that training and validation images are never mixed |
+| `test_end_to_end` | trains a small cascade on drawn faces, then finds faces in new images |
+
+To run only one: `make run-test_trainer`. A new `tests/test_NAME.cpp` is found by the makefile. It returns
+`report("name")`, from `check.h`, at the end of `main`.
+
+To look for memory errors, build everything again with the sanitizers:
+
+```bash
+make clean
+make -C ../../libs/facedetect clean
+make -j8 test CXXFLAGS="-O1 -g -fsanitize=address,undefined"
+```
+
+Do both `make clean` again before you go back to the normal build.
+
+## This documentation
+
+The pages are the Markdown files in `docs`. From the root of the repository:
+
+```bash
+pip install -r docs/requirements.txt
+mkdocs serve          # http://127.0.0.1:8000, updated as you write
+mkdocs build          # the site, in the folder site. Stops if a link is broken
+```
