@@ -1,4 +1,4 @@
-# The documentation of the recognition, a site apart from the one of the training: mkdocs build -f mkdocs-recognition.yml
+# The documentation of the recognition, a site apart from the one of the detection: mkdocs build -f mkdocs-recognition.yml
 INHERIT: mkdocs.yml       # the same look. What is here replaces what is there
 site_name: faces-rec recognition
 site_description: How to tell whose face it is with faces-rec, with the faces command or Python
@@ -27,3 +27,4 @@ nav:
   - How well it works: measuring.md
   - Experiments: experiments.md
   - Developer guide: developer-guide.md
+  - All the documentation: https://danoan.github.io/faces-rec/

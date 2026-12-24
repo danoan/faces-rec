@@ -68,7 +68,7 @@ To try another method, make a class with the same `fit`, `identify`, `save` and 
 
 ## This documentation
 
-The pages are the Markdown files in `docs-recognition`, and the settings are in `mkdocs-recognition.yml`. The one about training is
+The pages are the Markdown files in `docs-recognition`, and the settings are in `mkdocs-recognition.yml`. The one about detection is
 apart, in `docs` and `mkdocs.yml`: each has its own menu and search. From the root of the repository:
 
 ```bash
@@ -76,4 +76,5 @@ pip install -r docs/requirements.txt
 mkdocs serve -f mkdocs-recognition.yml       # http://127.0.0.1:8000/faces-rec/recognition/
 ```
 
-Each push to `master` publishes the two, with `.github/workflows/docs.yml`.
+The main page, with the links to the two, is `docs-home/index.html`. Each push to `master` publishes everything, with
+`.github/workflows/docs.yml`.

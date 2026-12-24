@@ -198,18 +198,33 @@ Do the three `make clean` again before you go back to the normal build.
 
 ## This documentation
 
-The pages are the Markdown files in `docs`. The recognition has another site, in `docs-recognition`. From the root of the repository:
+The site has three parts, which are published together:
+
+| Part | Address | Files |
+|---|---|---|
+| main page | <https://danoan.github.io/faces-rec/> | `docs-home`, plain HTML |
+| detection, this one | [`/detection/`](https://danoan.github.io/faces-rec/detection/) | `docs`, `mkdocs.yml` |
+| recognition | [`/recognition/`](https://danoan.github.io/faces-rec/recognition/) | `docs-recognition`, `mkdocs-recognition.yml` |
+
+From the root of the repository, to see one of them while you write:
 
 ```bash
 pip install -r docs/requirements.txt
-mkdocs serve          # http://127.0.0.1:8000, updated as you write
-mkdocs build          # the site, in the folder site. Stops if a link is broken
-mkdocs build -f mkdocs-recognition.yml     # the other one, in site/recognition. After the first, which empties site
+mkdocs serve          # http://127.0.0.1:8000/faces-rec/detection/. With -f mkdocs-recognition.yml, the other one
 ```
 
-Each push to `master`, merged pull requests included, publishes both in <https://danoan.github.io/faces-rec/>. The job is
-in `.github/workflows/docs.yml`, and its results are in the tab *Actions* on GitHub. If the build fails, the published sites
-stay as they were. The job doesn't compile the C++ code: after changing the lesson, run `make page` and commit the result.
+To make everything, in the folder `site`:
+
+```bash
+mkdocs build                               # stops if a link is broken
+mkdocs build -f mkdocs-recognition.yml
+cp -r docs-home/. site/
+python3 -m http.server -d site             # http://127.0.0.1:8000
+```
+
+Each push to `master`, merged pull requests included, publishes the three. The job is
+in `.github/workflows/docs.yml`, and its results are in the tab *Actions* on GitHub. If the build fails, the published site
+stays as it was. The job doesn't compile the C++ code: after changing the lesson, run `make page` and commit the result.
 
 ## The lesson
 

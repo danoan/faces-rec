@@ -1,8 +1,9 @@
-site_name: faces-rec training
+site_name: faces-rec detection
 site_description: How to train and measure the face detector of faces-rec, with programs, Python or HTTP
-site_url: https://danoan.github.io/faces-rec/
+site_url: https://danoan.github.io/faces-rec/detection/
 repo_url: https://github.com/danoan/faces-rec
 docs_dir: docs
+site_dir: site/detection
 strict: true
 
 theme:
@@ -31,6 +32,9 @@ markdown_extensions:
   - pymdownx.highlight
   - pymdownx.superfences
 
+extra:
+  homepage: https://danoan.github.io/faces-rec/       # where the logo goes: the main page, docs-home
+
 validation:
   links: {anchors: warn}
 
@@ -45,3 +49,4 @@ nav:
   - HTTP API: http-api.md
   - Settings: settings.md
   - Developer guide: developer-guide.md
+  - All the documentation: https://danoan.github.io/faces-rec/

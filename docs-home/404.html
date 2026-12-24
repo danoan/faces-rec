@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<!-- GitHub Pages shows this for any address that does not exist. The detection documentation was at the root before: its old links still arrive -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Page not found - faces-rec</title>
+<script>
+const old = location.pathname.match(/^\/faces-rec\/((?:lesson|getting-started|images|programs|full-example|python-api|http-api|settings|developer-guide)(?:\/.*)?)$/);
+if(old) location.replace("/faces-rec/detection/"+old[1]+location.search+location.hash);
+</script>
+<style>:root{color-scheme:light dark}body{font:18px/1.6 system-ui,sans-serif;max-width:720px;margin:60px auto;padding:0 20px}</style>
+</head>
+<body>
+<h1>This page does not exist</h1>
+<p>Go to the <a href="/faces-rec/">main page</a>, to the <a href="/faces-rec/detection/">detection</a> or to the <a href="/faces-rec/recognition/">recognition</a> documentation.</p>
+</body>
+</html>

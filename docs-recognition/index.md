@@ -29,7 +29,7 @@ faces identify photo.jpg --model my.npz      # tell who is in a photo
 | `experiments/eigenfaces` | [Experiments](experiments.md) with plain eigenfaces, apart from the command |
 
 You don't have to train the detector to recognise people. If you want to, that is in
-[another documentation](https://danoan.github.io/faces-rec/).
+[another documentation](https://danoan.github.io/faces-rec/detection/).
 
 ## How it works
 

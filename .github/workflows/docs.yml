@@ -1,5 +1,6 @@
-# Builds and publishes the documentation, two sites apart:
-#   training     docs, mkdocs.yml                            https://danoan.github.io/faces-rec/
+# Builds and publishes the documentation, two sites apart and the main page that links them:
+#   main page    docs-home                                   https://danoan.github.io/faces-rec/
+#   detection    docs, mkdocs.yml                            https://danoan.github.io/faces-rec/detection/
 #   recognition  docs-recognition, mkdocs-recognition.yml    https://danoan.github.io/faces-rec/recognition/
 # Needs, once: on GitHub, Settings > Pages > Source: GitHub Actions
 name: Documentation
@@ -32,8 +33,9 @@ jobs:
           cache-dependency-path: docs/requirements.txt
       - run: pip install -r docs/requirements.txt
       # If a link is broken it stops here, and the published sites stay as they were
-      - run: mkdocs build --strict     # first, because it empties the folder site
+      - run: mkdocs build --strict
       - run: mkdocs build --strict -f mkdocs-recognition.yml
+      - run: cp -r docs-home/. site/
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

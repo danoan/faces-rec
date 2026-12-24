@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<!-- The main page of the documentation. It goes to the root of the site, beside the folders detection and recognition that MkDocs makes -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>faces-rec</title>
+<meta name="description" content="Finds the faces of a photo, and tells whose they are, with two classical methods: Viola-Jones and eigenfaces">
+<link rel="canonical" href="https://danoan.github.io/faces-rec/">
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light;--page:#f4f5f7;--surface:#fff;--line:#dcdfe5;--text:#191919;--soft:#5c616b;--code:#e9ebef;--link:#2370cd;--detection:#4051b5;--recognition:#00786b;--on:#fff}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#121314;--surface:#191919;--line:#36393e;--text:#efefef;--soft:#a4a8b0;--code:#222427;--link:#6aabf1;--detection:#9fa8f5;--recognition:#4dc4b4;--on:#10131a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--text);font:18px/1.6 system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:48px 20px 60px}
+h1{font-size:clamp(36px,7vw,56px);line-height:1.1;letter-spacing:-.02em;margin:0 0 16px}
+h2{font-size:25px;line-height:1.25;margin:0 0 8px}
+p{max-width:72ch;margin:0 0 16px}
+.lead{font-size:21px}
+a{color:var(--link)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:36px 0 24px}
+.card{display:flex;flex-direction:column;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-top:5px solid var(--color);border-radius:14px;padding:26px}
+.detection{--color:var(--detection)}
+.recognition{--color:var(--recognition)}
+.card svg{width:104px;height:88px;margin-bottom:14px;color:var(--soft)}
+.card .mark{stroke:var(--color)}
+.card .tag{fill:var(--color)}
+.card .on{fill:var(--on)}
+.card p{flex:1}
+.go{display:inline-block;background:var(--color);color:var(--on);font-weight:600;font-size:16px;text-decoration:none;border-radius:8px;padding:9px 16px}
+.go:hover{filter:brightness(1.08)}
+.lesson{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px 26px;margin-bottom:36px}
+.lesson p{margin:0}
+pre{background:var(--code);border-radius:8px;padding:14px 16px;overflow-x:auto;font:15px/1.6 ui-monospace,Menlo,Consolas,monospace;margin:0 0 16px}
+:focus-visible{outline:3px solid var(--link);outline-offset:3px;border-radius:4px}
+@media (max-width:720px){main{padding-top:30px}.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+	<h1>faces-rec</h1>
+	<p class="lead">Finds the faces of a photo, and tells whose they are.</p>
+	<p>This project implements from scratch two classical methods, small enough to understand completely: <b>Viola-Jones</b> (2001), to find faces, and <b>eigenfaces</b> (1991), to recognise them.
+	It has two libraries, one for each, and programs that use them. It is made to learn and to experiment, not for security.</p>
+
+	<div class="cards">
+		<section class="card detection">
+			<svg viewBox="0 0 104 88" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><ellipse cx="52" cy="45" rx="22" ry="27"/><path d="M42 40v3M62 40v3M44 57q8 6 16 0" stroke-linecap="round"/><path class="mark" stroke-width="4" d="M20 22V8h14M70 8h14v14M84 66v14H70M34 80H20V66"/></svg>
+			<h2>Detection</h2>
+			<p><b>Where are the faces?</b> How the detector works, and how to train and measure one with your own images: with programs, in Python or through HTTP. In C++.</p>
+			<a class="go" href="detection/">Detection documentation</a>
+		</section>
+		<section class="card recognition">
+			<svg viewBox="0 0 104 88" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><ellipse cx="52" cy="32" rx="22" ry="27"/><path d="M42 27v3M62 27v3M44 44q8 6 16 0" stroke-linecap="round"/><rect class="tag" stroke="none" x="16" y="64" width="72" height="20" rx="5"/><g class="on" stroke="none"><rect x="26" y="72" width="30" height="4" rx="2"/><rect x="61" y="72" width="17" height="4" rx="2"/></g></svg>
+			<h2>Recognition</h2>
+			<p><b>Whose face is it?</b> How to teach it some people and then find their names in other photos, with the <code>faces</code> command or in Python. It also tells how well it works.</p>
+			<a class="go" href="recognition/">Recognition documentation</a>
+		</section>
+	</div>
+
+	<section class="lesson">
+		<h2>New to this?</h2>
+		<p><a href="detection/lesson/index.html">How does a computer find a face?</a> is an interactive lesson for high-school students. It runs the real detector in the page, and there is nothing to install.</p>
+	</section>
+
+	<h2>In short</h2>
+	<pre><code>git clone https://github.com/danoan/faces-rec.git
+cd faces-rec
+pip install .                               # needs g++
+
+faces detect photo.jpg --draw marked.png    # where are the faces?
+faces enroll people/ --model my.npz         # learn some people
+faces identify photo.jpg --model my.npz     # whose faces are they?</code></pre>
+	<p>The code is <a href="https://github.com/danoan/faces-rec">on GitHub</a>.</p>
+</main>
+</body>
+</html>

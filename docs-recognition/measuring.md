@@ -39,7 +39,7 @@ It takes about a minute, and uses all the processors but one. It draws 20 times 
 enrolled. The other photos of these people have to be named, and the ones of everybody else refused. The last line is what
 `enroll` would have said, so you can see if its estimate is good.
 
-For LFW, [get the photos](https://danoan.github.io/faces-rec/images/#with-lfw-and-sun2012) in `dataset/lfw`, and run:
+For LFW, [get the photos](https://danoan.github.io/faces-rec/detection/images/#with-lfw-and-sun2012) in `dataset/lfw`, and run:
 
 ```bash
 python3 apps/faces/evaluate.py dataset/lfw --only-lfw-test

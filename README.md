@@ -1,7 +1,7 @@
 faces-rec
 =========
 
-Face detection (Viola-Jones, in C++) and face recognition (eigenfaces, in Python 3).
+Face detection (Viola-Jones, in C++) and face recognition (eigenfaces, in Python 3). Documentation: https://danoan.github.io/faces-rec/
 
     pip install .         # needs g++
 
@@ -29,7 +29,8 @@ is in https://danoan.github.io/faces-rec/recognition/.
     experiments         recognition experiments with eigenfaces, apart from the program
     dataset/samples     the few images that the tests use. The datasets that are downloaded go to dataset too
     models              the cascades made by the training
-    docs                documentation of the training
+    docs                documentation of the detection and its training
+    docs-home           main page of the documentation
     docs-recognition    documentation of the recognition, a site apart
     archive             the original code and results of 2013 and 2014, not used any more
 
@@ -50,7 +51,7 @@ To run the tests without installing (they need `numpy` and `pillow`):
 Training the detector (apps/training)
 =====================================
 
-The documentation is in https://danoan.github.io/faces-rec/: how to prepare the images, train and measure a detector, what
+The documentation is in https://danoan.github.io/faces-rec/detection/: how to prepare the images, train and measure a detector, what
 each program does, and how the code is organised. Its files are in `docs`, starting with [the overview](docs/index.md). To
 see your changes as a site:
 
