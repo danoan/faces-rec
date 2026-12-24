@@ -1,4 +1,4 @@
-# The programs that train and measure a cascade, on top of the library in libs/facedetect.
+# The programs that train and measure a cascade, on top of the libraries facetrain and facedetect, in libs.
 # Needs g++ and the ImageMagick 6 MagickWand headers (Debian/Ubuntu: libmagickwand-dev).
 #
 #   make -j8          programs in build/bin
@@ -13,22 +13,24 @@ endif
 
 ROOT := $(abspath ../..)
 LIBRARY := $(ROOT)/libs/facedetect
+TRAIN := $(ROOT)/libs/facetrain
+LIBS := $(TRAIN)/build/libfacetrain.a $(LIBRARY)/build/libfacedetect.a
 CXXFLAGS ?= -O3
 export CXXFLAGS
-ALL_CXXFLAGS := -std=gnu++14 $(CXXFLAGS) $(WAND) -I. -I$(LIBRARY)/cpp -DPROJECT_ROOT='"$(ROOT)"' -w -Werror=return-type -pthread -MMD -MP
+ALL_CXXFLAGS := -std=gnu++14 $(CXXFLAGS) $(WAND) -I. -I$(TRAIN)/cpp -I$(LIBRARY)/cpp -DPROJECT_ROOT='"$(ROOT)"' -w -Werror=return-type -pthread -MMD -MP
 
-SRC := $(wildcard util/source/*.cpp util/source/*.c features/source/*.cpp trainer/source/*.cpp)
-OBJ := $(addprefix build/,$(addsuffix .o,$(SRC))) $(LIBRARY)/build/libfacedetect.a
+SRC := $(wildcard util/source/*.cpp util/source/*.c)
+OBJ := $(addprefix build/,$(addsuffix .o,$(SRC))) $(LIBS)
 BIN := $(addprefix build/bin/,detector trainer featureViewer evaluate)
 TESTS := $(patsubst tests/%.cpp,build/bin/%,$(wildcard tests/test_*.cpp))
 
 all: $(BIN)
 
-$(LIBRARY)/build/libfacedetect.a: library
+$(LIBS): libraries
 	@:
 
-library:
-	$(MAKE) -C $(LIBRARY)
+libraries:
+	$(MAKE) -C $(TRAIN)
 
 build/%.o: %
 	@mkdir -p $(@D)
@@ -42,7 +44,7 @@ $(TESTS): build/bin/%: build/tests/%.cpp.o
 
 $(BIN) $(TESTS): $(OBJ)
 	@mkdir -p $(@D)
-	$(CXX) $(CXXFLAGS) -pthread $(filter %.o,$^) $(LIBRARY)/build/libfacedetect.a $(WAND_LIBS) -o $@
+	$(CXX) $(CXXFLAGS) -pthread $(filter %.o,$^) $(LIBS) $(WAND_LIBS) -o $@
 
 test: $(addprefix run-,$(notdir $(TESTS)))
 run-%: build/bin/%
@@ -51,6 +53,6 @@ run-%: build/bin/%
 clean:
 	rm -rf build
 
-.PHONY: all test clean library
+.PHONY: all test clean libraries
 .SECONDARY:
 -include $(shell find build -name '*.d' 2>/dev/null)

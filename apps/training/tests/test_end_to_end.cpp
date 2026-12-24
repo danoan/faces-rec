@@ -64,8 +64,17 @@ int main(){
     for(int i=0;i<25;i++) scene(250,200).write(folder+"/train/scenes/"+std::to_string(i)+".pgm");
     for(int i=0;i<25;i++) scene(250,200).write(folder+"/valid/scenes/"+std::to_string(i)+".pgm");
 
-    TrainerSetCrop sets(folder+"/train/faces",folder+"/valid/faces",folder+"/train/scenes",folder+"/valid/scenes",300,200,500,500,1000);
-    Trainer trainer(&sets);
+    Config::CLASSIFIER_FACES_TRAINING_SET_SIZE = 300;
+    Config::CLASSIFIER_FACES_VALIDATION_SET_SIZE = 200;
+    Config::CLASSIFIER_SCENES_TRAINING_SET_SIZE = 500;
+    Config::CLASSIFIER_SCENES_VALIDATION_SET_SIZE = 500;
+    Config::CLASSIFIER_SCENES_CROPS_FIRST_CLASSIFIER = 1000;
+
+    TrainingOptions options = configuredTraining();
+    FolderImages images(folder+"/train/faces",folder+"/valid/faces",folder+"/train/scenes",folder+"/valid/scenes",options.training_faces,options.validation_faces);
+    ConsoleListener listener;
+    TrainerSetCrop sets(&images,options,&listener);
+    Trainer trainer(&sets,options,&listener);
     CascadeClassifier cc = trainer.startTrainingCascade();
 
     CHECK(trainer._det_rate>=0.95);

@@ -4,13 +4,21 @@ The training app, in `apps/training`, makes and measures the **cascade**: the fi
 face looks like. You need it to train a detector with your own images, or to change how the training works. To only find
 or recognise faces, use the `faces` command or the `libs/facedetect` library, which already come with a cascade.
 
+There are three ways to train. All use the same code, and give the same cascade for the same images and options:
+
+- the [programs](programs.md), from the terminal
+- the [Python API](python-api.md)
+- the [HTTP API](http-api.md), that you can try from the browser
+
 ## What is where
 
 | Part | What it does |
 |---|---|
 | `libs/facedetect` | The library. Loads a cascade and finds the faces of an image. It has a C++, a C and a Python interface |
-| `apps/training` | Uses that library, and adds what is only needed to train: features, AdaBoost, reading images, measuring |
-| `apps/faces` | The `faces` command. It does not use the training app |
+| `libs/facetrain` | The training itself: features, AdaBoost and the search for harder images. It has a C++, a C and a [Python](python-api.md) interface |
+| `apps/training` | The programs of this page. They use the two libraries, and add reading images, measuring and drawing |
+| `apps/server` | A service to train and detect [through HTTP](http-api.md) |
+| `apps/faces` | The `faces` command. It does not train |
 
 The training app builds four programs, in `apps/training/build/bin`:
 

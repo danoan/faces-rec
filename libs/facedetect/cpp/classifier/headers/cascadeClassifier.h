@@ -24,7 +24,8 @@ public:
     The first line of the file tells the version of the format. Files without it are from before the features
     were normalised: their thresholds mean something else, so load refuses them. Both throw std::runtime_error.
     */
-    void save(std::string path);
+    void save(std::string path) const;
+    void write(std::ostream& os) const;     //What save puts in the file
     void load(std::string path);
 };
 

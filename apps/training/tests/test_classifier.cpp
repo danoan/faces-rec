@@ -134,7 +134,8 @@ int main(){
     Config::ARDIS_WIDTH = Config::ARDIS_HEIGHT = 24;
     Config::CLASSIFIER_SHIFT_STEP = 2;
     std::string folder = temporaryFolder();
-    FacesFeatureFactory fff;
+    TrainingOptions o = configuredTraining();
+    FacesFeatureFactory fff(o.window,o.step,o.smallest_width,o.smallest_height);
 
     testIntegralImage(folder);
     testFeatures(fff);

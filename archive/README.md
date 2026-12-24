@@ -6,6 +6,7 @@ Python 2 or paths of other computers. The current code is in `libs`, `apps` and 
 
     treinador               the first face detector and its trainer, in Python 2
     datasetJobs.py          prepared the sets of training images for it (below). Now: apps/training/prepare_dataset.py
+    trainerSetStatic        trained with scenes already cropped, before facetrain
     src_c                   what is left of the C++ code: the CUDA trainer and pyToC, a bridge to Python 2
     classifiers             cascades from before the features were normalised. The current detector refuses them
     analysis                a tool to analyse features, that does not compile any more, and pictures of features

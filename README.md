@@ -19,9 +19,11 @@ on the photos. Measured with `apps/faces/evaluate.py`, with 5 photos of each per
 `detect` and `identify` print JSON with `--json`. `faces COMMAND --help` lists the options.
 
     libs/facedetect     finds faces. C++, with a C interface (cpp/facedetect.h) and a Python package
+    libs/facetrain      trains the detector. C++, with a C interface (cpp/facetrain.h) and a Python package
     libs/facerec        tells whose face it is. Python
-    apps/faces          the program above, which only uses the two libraries
+    apps/faces          the program above, which only uses facedetect and facerec
     apps/training       the programs that train and measure the detector
+    apps/server         a service to train and detect through HTTP
     experiments         recognition experiments with eigenfaces, apart from the program
     dataset/samples     the few images that the tests use. The datasets that are downloaded go to dataset too
     models              the cascades made by the training
@@ -37,9 +39,10 @@ In Python:
 
 To run the tests without installing (they need `numpy` and `pillow`):
 
-    make -C libs/facedetect
-    export PYTHONPATH=libs/facedetect:libs/facerec:apps/faces
-    for d in libs/facedetect libs/facerec apps/faces; do python3 -m unittest discover -s $d/tests; done
+    make -C libs/facetrain          # and facedetect, that it needs
+    export PYTHONPATH=$PWD/libs/facedetect:$PWD/libs/facetrain:$PWD/libs/facerec:$PWD/apps/faces:$PWD/apps/server
+    for d in libs/facedetect libs/facetrain libs/facerec apps/faces; do python3 -m unittest discover -s $d/tests; done
+    python3 -m unittest discover -s apps/server/tests       # also needs fastapi, uvicorn, python-multipart and httpx
 
 Training the detector (apps/training)
 =====================================
@@ -50,7 +53,15 @@ a detector, what each program does, and how the code is organised. To read it as
     pip install -r docs/requirements.txt
     mkdocs serve
 
-In short, with make, pkg-config and ImageMagick 6 (on Ubuntu, `libmagickwand-dev`):
+Without the programs, in Python or through HTTP, with a page to try it in http://127.0.0.1:8000/docs:
+
+    import facetrain
+    facetrain.train("dataset/24x24/lfw_sun",stages=5,on_stage=print).save("my_cascade")
+
+    pip install '.[server]'
+    faces-server --dataset lfw=dataset/24x24/lfw_sun
+
+With the programs, in short, with make, pkg-config and ImageMagick 6 (on Ubuntu, `libmagickwand-dev`):
 
     cd apps/training
     make -j8          # the programs trainer, detector, evaluate and featureViewer, in build/bin

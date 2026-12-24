@@ -8,6 +8,7 @@
 #include "image.h"
 #include "log.h"
 #include "detection.h"
+#include "training.h"
 #include "base/headers/plainWriter.h"
 
 #endif

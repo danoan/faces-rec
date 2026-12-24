@@ -2,6 +2,7 @@
 #define __INTEGRAL_IMAGE__
 
 #include <cstdio>
+#include <cstdint>
 #include <cstdlib>
 #include <vector>
 #include <string>
@@ -16,7 +17,7 @@
 class IntegralImage{
 private:
     bool _copy;
-    std::vector<ulong> _squares;    //Integral image of the squared pixels, row by row
+    std::vector<uint64_t> _squares;    //Integral image of the squared pixels, row by row
     double _sigma;                  //Standard deviation of the whole image
 
     void init(ulong**& data,Point size,bool copy);

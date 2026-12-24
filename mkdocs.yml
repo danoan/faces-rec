@@ -1,5 +1,5 @@
 site_name: faces-rec training
-site_description: How to train and measure the face detector of faces-rec
+site_description: How to train and measure the face detector of faces-rec, with programs, Python or HTTP
 repo_url: https://github.com/danoan/faces-rec
 docs_dir: docs
 strict: true
@@ -39,5 +39,7 @@ nav:
   - Preparing the images: images.md
   - The programs: programs.md
   - Full example: full-example.md
+  - Python API: python-api.md
+  - HTTP API: http-api.md
   - Settings: settings.md
   - Developer guide: developer-guide.md

@@ -50,9 +50,13 @@ static bool valid(const std::vector<Classifier>& stages){
     return true;
 }
 
-void CascadeClassifier::save(std::string path){
+void CascadeClassifier::write(std::ostream& os) const{
+    os << FILE_VERSION << '\n' << std::setprecision(17) << (*this);
+}
+
+void CascadeClassifier::save(std::string path) const{
     std::ofstream ofs(path.c_str());
-    ofs << FILE_VERSION << '\n' << std::setprecision(17) << (*this);
+    write(ofs);
     ofs.close();
     if(!ofs) throw std::runtime_error("Cascade could not be written: " + path);
 }

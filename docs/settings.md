@@ -59,8 +59,6 @@ The defaults are for 64x64 faces and a very small training, so give the trainer 
 | `-j` `-k` `-l` `-v` `-y` | trainer | how many images |
 | `-z` | trainer | random seed |
 | `-F` | trainer | threads |
-| `-u` | trainer | remember the features of the training faces. Not needed: the trainer already sorts them once for each stage |
-| `-i` | trainer | how many faces `-u` can remember, more or less |
 | `-O` `-P` `-Q` `-Z` | detector | what to look at, and with which cascade |
 | `-R` `-V` | detector | save or show the boxes |
 | `-M` | detector, evaluate | smallest face, in pixels |
@@ -78,6 +76,7 @@ They are still accepted, or listed by `-?`, but have no effect:
 |---|---|
 | `-r` | the sizes of the features grow by `-s` pixels, and no longer by a factor |
 | `-W` `-H` | replaced by `-M` |
+| `-u` `-i` | kept the values of the features in memory. The trainer now sorts them once for each stage instead |
 | `-A` `-B` `-D` `-E` | were for the CUDA trainer |
 | `-g` | CUDA. The program stops with a message |
 | `-p` `-q` | turn on two log files where nothing is written |

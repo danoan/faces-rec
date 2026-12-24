@@ -1,1 +1,2 @@
 recursive-include libs/facedetect/cpp *.h
+recursive-include libs/facetrain/cpp *.h

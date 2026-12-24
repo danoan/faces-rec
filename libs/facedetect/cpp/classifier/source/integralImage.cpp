@@ -64,8 +64,8 @@ long IntegralImage::sum(long x, long y, long w, long h) const{
 }
 
 double IntegralImage::deviation(long x, long y, long w, long h) const{
-	const ulong* bottom = &_squares[(y+h-1)*_size.x];
-	const ulong* top = y>0 ? &_squares[(y-1)*_size.x] : NULL;
+	const uint64_t* bottom = &_squares[(y+h-1)*_size.x];
+	const uint64_t* top = y>0 ? &_squares[(y-1)*_size.x] : NULL;
 
 	double squares = bottom[x+w-1];
 	if(x>0) squares -= bottom[x-1];

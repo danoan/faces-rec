@@ -5,35 +5,40 @@
 | Folder of `apps/training` | What it has |
 |---|---|
 | `viola/source` | the `main` of each program |
-| `trainer` | AdaBoost, the stages, and the choice of images |
-| `features` | the list of every feature that the trainer can choose |
 | `util` | options, logs, reading and drawing images |
 | `tests` | the tests |
 | `config` | settings files |
 | `prepare_dataset.py` | makes the folders of images |
 
-What the detector itself needs is in `libs/facedetect/cpp`: `base`, `feature`, `classifier` and `detector`. That library
-has no dependencies and does not read images. Anything that needs ImageMagick or the options goes in `apps/training`.
+| Library | What it has |
+|---|---|
+| `libs/facedetect/cpp` | the detector: `base`, `feature`, `classifier` and `detector` |
+| `libs/facetrain/cpp` | the training: `features`, the list of every feature, and `trainer`, with AdaBoost, the stages and the choice of images |
+
+The libraries have no dependencies, do not read files, print nothing and have no global options. Anything that needs
+ImageMagick, the command line or the logs goes in `apps/training`.
 
 ## The main classes
 
 | Class | What it does |
 |---|---|
 | `Config` (`util`) | the options and folders, as static values. `Config::readInput(argc, argv)` fills them |
-| `Trainer` (`trainer`) | `startTrainingCascade()` trains all the stages, and `keepTraining()` adds one feature |
-| `TrainerSetManager` (`trainer`) | interface that gives the training and validation images, and renews them after each stage |
-| `TrainerSetCrop` (`trainer`) | the one that is used: crops the scenes while it trains |
-| `TrainerSetStatic` (`trainer`) | another one, for scenes that are already cropped, in one folder for each stage. No program uses it |
-| `ClassificationTable` (`trainer`) | the weights of the images, and the best threshold of each feature |
-| `tuneStage` (`trainer`) | how many votes a stage has to ask for, and its rates |
-| `FacesFeatureFactory` (`features`) | the list of features |
-| `CascadeClassifier`, `Classifier`, `Hypothesy` (library) | a cascade, one of its stages, and one of its features with threshold and weight |
-| `IntegralImage` (library) | the image, ready to compute features fast |
-| `Detector` (library) | goes through the windows of an image, and merges the boxes |
+| `TrainingOptions` (facetrain) | everything that can be chosen. `check()` refuses the values that cannot work |
+| `ImageSource` (facetrain) | interface that gives the pixels of each image. `FolderImages` (`util`) reads them with ImageMagick |
+| `TrainingListener` (facetrain) | is told what happens, and can stop the training. `ConsoleListener` (`util`) prints, writes the logs and saves the cascades |
+| `Trainer` (facetrain) | `startTrainingCascade()` trains all the stages, and `keepTraining()` adds one feature |
+| `TrainerSetManager` (facetrain) | interface that gives the training and validation images, and renews them after each stage |
+| `TrainerSetCrop` (facetrain) | the one that is used: crops the scenes while it trains |
+| `ClassificationTable` (facetrain) | the weights of the images, and the best threshold of each feature |
+| `tuneStage` (facetrain) | how many votes a stage has to ask for, and its rates |
+| `FacesFeatureFactory` (facetrain) | the list of features |
+| `CascadeClassifier`, `Classifier`, `Hypothesy` (facedetect) | a cascade, one of its stages, and one of its features with threshold and weight |
+| `IntegralImage` (facedetect) | the image, ready to compute features fast |
+| `Detector` (facedetect) | goes through the windows of an image, and merges the boxes |
 
-In `trainer`, this is what happens: `mainTrainer.cpp` reads the options, creates a `TrainerSetCrop` and gives it to a
-`Trainer`. For each stage, the `Trainer` calls `keepTraining()` and `tuneStage()` until the stage is good enough, saves
-the cascade, and calls `resetSets()` to get harder scenes.
+In the `trainer` program, this is what happens: `mainTrainer.cpp` reads the options, creates a `TrainerSetCrop` and gives
+it to a `Trainer`. For each stage, the `Trainer` calls `keepTraining()` and `tuneStage()` until the stage is good enough,
+tells the listener, which saves the cascade, and calls `resetSets()` to get harder scenes.
 
 Errors are thrown as `std::runtime_error`, and each `main` prints them and returns 1.
 
@@ -152,7 +157,7 @@ stage 2: 5 features, accepts from 0.186
 stage 24: 200 features, accepts from 0.443
 ```
 
-New `.cpp` files in `util`, `features` and `trainer` are found by the makefile without changes.
+New `.cpp` files in `util`, and in the folders of the libraries, are found by the makefiles without changes.
 
 ## The cascade file
 
@@ -175,6 +180,8 @@ make -j8 test
 | `test_trainer` | AdaBoost, the rates of a stage, the crops, and that training and validation images are never mixed |
 | `test_end_to_end` | trains a small cascade on drawn faces, then finds faces in new images |
 
+The Python packages and the service have their own tests. See the README.
+
 To run only one: `make run-test_trainer`. A new `tests/test_NAME.cpp` is found by the makefile. It returns
 `report("name")`, from `check.h`, at the end of `main`.
 
@@ -183,10 +190,11 @@ To look for memory errors, build everything again with the sanitizers:
 ```bash
 make clean
 make -C ../../libs/facedetect clean
+make -C ../../libs/facetrain clean
 make -j8 test CXXFLAGS="-O1 -g -fsanitize=address,undefined"
 ```
 
-Do both `make clean` again before you go back to the normal build.
+Do the three `make clean` again before you go back to the normal build.
 
 ## This documentation
 
