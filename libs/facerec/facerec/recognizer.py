@@ -75,16 +75,70 @@ class FaceRecognizer():
 
 	def identify(self,face):
 		'''face: an image like the ones given to fit. Returns a Match'''
-		if self.names is None:
-			raise ValueError("The recognizer has no faces yet: call fit or load")
-		face = np.asarray(face)
-		if face.shape!=self.face_shape:
-			raise ValueError("The face is %s, and the ones of the database are %s" % (face.shape,self.face_shape))
-
-		d = _distances(self._vectors,self._space.project(self._columns([face])))[:,0]
+		d = self._distances_to(face)
 		i = int(np.argmin(d))
 		closest = str(self.names[i])
 		return Match(closest if d[i]<=self.threshold else None,float(d[i]),closest)
+
+	#To look inside
+
+	@property
+	def average_face(self):
+		'''The average of the faces of the database, as an image of numbers from 0 to 255'''
+		self._needs_faces()
+		return self._space.mean.reshape(self.face_shape)*255
+
+	@property
+	def eigenvalues(self):
+		'''How much the faces of the database differ along each eigenface, the most important first'''
+		self._needs_faces()
+		return 1/np.sum(self._space.axes**2,axis=0)
+
+	@property
+	def eigenfaces(self):
+		'''
+			The eigenfaces that are used, the most important first: an array of n images. Each one has length 1, and positive
+			and negative numbers. An eigenface and its negative are the same direction.
+		'''
+		lengths = np.sqrt(self.eigenvalues)
+		return (self._space.axes*lengths).T.reshape((-1,)+self.face_shape)
+
+	def describe(self,face):
+		'''The numbers that are compared: how much the face has of each eigenface. Two faces are as different as the distance between them'''
+		x = self._column(face)
+		return self._space.project(x)[:,0]
+
+	def rebuild(self,face,n=None):
+		'''
+			The face, made again with the average and the n first eigenfaces only (default: all that are used). It shows what
+			the recognizer keeps of a face. Numbers from about 0 to 255
+		'''
+		x = self._column(face)
+		E = self.eigenfaces.reshape(-1,x.shape[0])[:n]
+		return (self._space.mean+E.T.dot(E.dot(x-self._space.mean))).reshape(self.face_shape)*255
+
+	def ranking(self,face):
+		'''Lists (name, distance) of everybody in the database, the most similar first. The distance is to their closest photo'''
+		d = self._distances_to(face)
+		closest = {}
+		for name,distance in zip(self.names,d):
+			closest[str(name)] = min(float(distance),closest.get(str(name),np.inf))
+		return sorted(closest.items(),key=lambda c: c[1])
+
+	def _needs_faces(self):
+		if self.names is None:
+			raise ValueError("The recognizer has no faces yet: call fit or load")
+
+	def _column(self,face):
+		self._needs_faces()
+		face = np.asarray(face)
+		if face.shape!=self.face_shape:
+			raise ValueError("The face is %s, and the ones of the database are %s" % (face.shape,self.face_shape))
+		return self._columns([face])
+
+	def _distances_to(self,face):
+		x = self._column(face)
+		return _distances(self._vectors,self._space.project(x))[:,0]
 
 	def _columns(self,faces):
 		return np.array([f.ravel() for f in faces],dtype=np.float64).T/255

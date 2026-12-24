@@ -16,3 +16,6 @@ dataset/lfw/
 dataset/SUN2012/
 dataset/24x24/
 dataset/uploads/
+
+# What the service learnt about people: it is personal data
+models/recognizers/

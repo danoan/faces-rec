@@ -16,10 +16,14 @@ import numpy as np
 from PIL import Image
 
 import facedetect
+import facerec
+import faces.photos
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0,os.path.join(HERE,"..","..","..","libs","facetrain","tests"))
 import drawn
+sys.path.insert(0,os.path.join(HERE,"..","..","faces","tests"))
+from test_faces import PEOPLE,SEINFELD,people_photos
 
 from fastapi.testclient import TestClient
 from faces_server.app import create_app
@@ -144,6 +148,103 @@ class TestServer(unittest.TestCase):
 		self.assertIn("could not be read",t["error"])
 		shutil.rmtree(folder)
 
+	def learn(self,files,name="friends",**more):
+		return self.http.post("/recognizers",data=dict(more,name=name),files={"people":("people.zip",make_zip(files))})
+
+	def test_recognizers(self):
+		photos = {person:[png(np.array(i)) for i in images] for person,images in people_photos().items()}
+		files = {"my people/%s/%d.png" % (person,k):p for person,images in photos.items() for k,p in enumerate(images)}
+		with open(SEINFELD,"rb") as f:
+			group = f.read()
+		files.update({"my people/Jerry/broken.jpg":b"nothing","my people/Jerry/all.pgm":group,"my people/notes.txt":b"no image","alone.png":photos["Jerry"][0],"__MACOSX/Jerry/0.png":b"x"})
+		r = self.learn(files)
+		self.assertEqual(r.status_code,201,r.text)
+		made = r.json()
+		skipped = made.pop("skipped")
+		#The same photos are used as in Python, and the others are told
+		_,counts,lost = faces.photos.enroll_files([(p,"my people/%s/%d.png" % (p,k),io.BytesIO(content)) for p in photos for k,content in enumerate(photos[p])])
+		self.assertEqual(made["people"],counts)
+		reasons = {s["file"]:s["reason"] for s in skipped}
+		self.assertIn("more than one",reasons.pop("my people/Jerry/all.pgm"))
+		self.assertIn("could not be read",reasons.pop("my people/Jerry/broken.jpg"))
+		self.assertEqual(reasons,dict(lost))
+		self.assertEqual(self.http.get("/recognizers/friends").json(),made)
+		self.assertIn(made,self.http.get("/recognizers").json())
+		self.assertEqual(self.learn(files).status_code,409)
+		self.assertEqual(sorted(os.listdir(self.folder+"/models/recognizers/friends")),["model.npz","recognizer.json"])		#Not the photos
+
+		#The same as in Python
+		path = self.folder+"/friends.npz"
+		with open(path,"wb") as f:
+			f.write(self.http.get("/recognizers/friends/file").content)
+		recognizer = facerec.FaceRecognizer.load(path)
+		self.assertEqual((recognizer.threshold,len(recognizer.eigenvalues)),(made["threshold"],made["eigenfaces"]))
+
+		def identify(photo,**params):
+			return self.http.post("/recognizers/friends/identify",params=params,files={"photo":("p",photo)})
+		r = identify(photos["George"][1])
+		self.assertEqual(r.status_code,200,r.text)
+		face, = r.json()["faces"]
+		self.assertEqual((face["name"],face["closest"],len(face["ranking"])),("George","George",3))
+		self.assertAlmostEqual(face["distance"],0,places=5)
+		self.assertEqual(face["ranking"][0],{"name":"George","distance":face["distance"]})
+		self.assertEqual(r.json()["threshold"],made["threshold"])
+		strict = identify(group,threshold=0,similar=1).json()
+		self.assertGreaterEqual(len(strict["faces"]),4)
+		self.assertTrue(all(f["name"] is None and len(f["ranking"])==1 for f in strict["faces"]))
+		self.assertEqual(identify(b"nothing").status_code,422)
+		self.assertEqual(identify(group,threshold=3).status_code,422)
+
+		for picture in ("average","eigenfaces/1","eigenfaces/%d" % (made["eigenfaces"],)):
+			r = self.http.get("/recognizers/friends/"+picture)
+			self.assertEqual(r.headers["content-type"],"image/png")
+			with Image.open(io.BytesIO(r.content)) as img:
+				self.assertEqual((img.size,img.mode),((256,256),"L"))
+		for number,code in ((0,422),(made["eigenfaces"]+1,404),("x",422)):
+			self.assertEqual(self.http.get("/recognizers/friends/eigenfaces/%s" % (number,)).status_code,code)
+
+		self.assertEqual(self.http.delete("/recognizers/friends",headers={"Origin":"http://example.com"}).status_code,403)
+		self.assertEqual(self.http.delete("/recognizers/friends").status_code,204)
+		self.assertFalse(os.path.exists(self.folder+"/models/recognizers/friends"))
+		for call in (self.http.get,self.http.delete):
+			self.assertEqual(call("/recognizers/friends").status_code,404)
+		self.assertEqual(identify(group).status_code,404)
+
+	def test_bad_recognizers(self):
+		photo = png(np.array(people_photos()["Jerry"][0]))
+		self.assertEqual(self.http.post("/recognizers",data={"name":"bad"},files={"people":("p.zip",b"not a zip")}).status_code,422)
+		for files,reason in (({"a.png":photo},"one folder for each person"),({"Jerry/a.png":photo,"Jerry/b.png":photo},"At least two people"),({"../a.png":photo,"/b.png":photo},"has no photos")):
+			r = self.learn(files,"bad")
+			self.assertEqual(r.status_code,422,r.text)
+			self.assertIn(reason,r.json()["detail"])
+		for name in ("../out",".new-x",""):
+			self.assertEqual(self.learn({"a/1.png":photo},name).status_code,422)
+		for path in ("/recognizers/nothing","/recognizers/nothing/file","/recognizers/..%2f..%2fetc/file","/recognizers/nothing/average"):
+			self.assertEqual(self.http.get(path).status_code,404,path)
+		self.assertEqual([r for r in self.http.get("/recognizers").json() if r["name"]=="bad"],[])
+
+		#A small file, that would be very large once it is open
+		huge = png(np.zeros((8000,8000),np.uint8))
+		r = self.learn({"a/1.png":huge,"b/1.png":photo},"bad")
+		self.assertIn("it is too large",r.json()["detail"])
+
+		folder = self.folder+"/models/recognizers/spoiled"
+		os.makedirs(folder)
+		for name in ("recognizer.json","model.npz"):
+			with open(folder+"/"+name,"w") as f:
+				f.write('{}')
+		self.assertEqual(self.http.post("/recognizers/spoiled/identify",files={"photo":("p",photo)}).status_code,409)
+		shutil.rmtree(folder)
+
+	def test_names_with_accents(self):
+		photos = people_photos()
+		plain = make_zip({"%s/%d.png" % (person,k):png(np.array(i)) for person,name in (("JosXX","Jerry"),("Zoe","Elaine"),("Ana","George")) for k,i in enumerate(photos[name][:2])})
+		#As some programs do: in UTF-8, without saying so
+		r = self.http.post("/recognizers",data={"name":"accents"},files={"people":("p.zip",plain.replace(b"JosXX","José".encode("utf-8")))})
+		self.assertEqual(r.status_code,201,r.text)
+		self.assertEqual(sorted(r.json()["people"]),["Ana","José","Zoe"])
+		self.http.delete("/recognizers/accents")
+
 	def test_bad_requests(self):
 		post = lambda **json: self.http.post("/trainings",json=json).status_code
 		self.assertEqual(post(dataset="nothing"),404)
@@ -187,7 +288,8 @@ class TestServer(unittest.TestCase):
 
 	def test_openapi(self):
 		paths = self.http.get("/openapi.json").json()["paths"]
-		for path in ("/datasets","/trainings","/trainings/{id}","/trainings/{id}/events","/trainings/{id}/cancel","/models","/models/{id}/file","/models/{id}/detect"):
+		for path in ("/datasets","/trainings","/trainings/{id}","/trainings/{id}/events","/trainings/{id}/cancel","/models","/models/{id}/file","/models/{id}/detect",
+			"/recognizers","/recognizers/{name}","/recognizers/{name}/file","/recognizers/{name}/identify","/recognizers/{name}/average","/recognizers/{name}/eigenfaces/{number}"):
 			self.assertIn(path,paths)
 		self.assertIn("swagger",self.http.get("/docs").text.lower())
 

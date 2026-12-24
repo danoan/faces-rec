@@ -6,18 +6,22 @@ from typing import Annotated,Dict,List,Literal,Optional
 from urllib.parse import urlsplit
 
 import facedetect
+import facerec
 import facetrain
 import numpy as np
+from faces import photos
 from facetrain.dataset import read_grey
-from fastapi import FastAPI,File,Form,HTTPException,Query,Request,UploadFile
-from fastapi.responses import FileResponse,JSONResponse,StreamingResponse
+from fastapi import FastAPI,File,Form,HTTPException,Path,Query,Request,UploadFile
+from fastapi.responses import FileResponse,JSONResponse,Response,StreamingResponse
 from pydantic import BaseModel,ConfigDict,Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .recognizers import Recognizers,not_too_large
 from .runner import Runner
 from .store import DEFAULT_MODEL,ENDED,Conflict,NotFound
 
 MAX_DATASET_BYTES = 2*1000*1000*1000
+MAX_PEOPLE_BYTES = 1000*1000*1000
 MAX_PHOTO_BYTES = 30*1000*1000
 MAX_BODY_BYTES = 100*1000
 
@@ -104,6 +108,42 @@ class Detection(BaseModel):
 	faces: List[Box]
 
 
+class Recognizer(BaseModel):
+	name: str
+	created: str
+	people: Dict[str,int] = Field(description="How many photos of each person were used")
+	eigenfaces: int = Field(description="How many it uses")
+	threshold: float = Field(description="Distance above which a face is of somebody unknown")
+	expected_known: Optional[float] = Field(description="Share of the faces of these people that should be named right. Empty if there were not enough photos to know")
+	expected_unknown: Optional[float] = Field(description="Share of the strangers that should be refused")
+
+class NewRecognizer(Recognizer):
+	skipped: List[Skipped] = Field(description="Photos that could not be used")
+
+class Similar(BaseModel):
+	name: str
+	distance: float
+
+class Person(Box):
+	name: Optional[str] = Field(description="Empty for somebody unknown")
+	distance: float = Field(description="To the closest photo, from 0 (the same) to 2. It is not a probability")
+	closest: str = Field(description="The most similar person, even for somebody unknown")
+	ranking: List[Similar] = Field(description="The most similar people, the closest first")
+
+class Identification(BaseModel):
+	width: int
+	height: int
+	threshold: float = Field(description="The one that was used")
+	faces: List[Person]
+
+
+def size_limit(path):
+	if path=="/datasets":
+		return MAX_DATASET_BYTES
+	if path=="/recognizers":
+		return MAX_PEOPLE_BYTES
+	return MAX_PHOTO_BYTES if path.endswith(("/detect","/identify")) else MAX_BODY_BYTES
+
 class Guard():
 	'''Refuses requests that are too large, and those that a page of another site makes behind the back of the user'''
 	def __init__(self,app):
@@ -116,8 +156,7 @@ class Guard():
 			if origin is not None and urlsplit(origin.decode("latin-1")).netloc!=headers.get(b"host",b"").decode("latin-1"):
 				return await JSONResponse({"detail":"Requests from other sites are not accepted"},403)(scope,receive,send)
 
-			path = scope["path"].rstrip("/")
-			limit = MAX_DATASET_BYTES if path=="/datasets" else (MAX_PHOTO_BYTES if path.endswith("/detect") else MAX_BODY_BYTES)
+			limit = size_limit(scope["path"].rstrip("/"))
 			size = headers.get(b"content-length",b"")
 			if b"transfer-encoding" in headers and not size:
 				return await JSONResponse({"detail":"The size of the content has to be told, in Content-Length"},411)(scope,receive,send)
@@ -135,10 +174,15 @@ def create_app(store,threads=0):
 		app.state.closing = True
 		await asyncio.to_thread(app.state.runner.close)
 
-	app = FastAPI(title="faces-rec",version="1.0",lifespan=lifespan,description="Trains face detectors (Viola-Jones) and uses them.\n\n"
+	app = FastAPI(title="faces-rec",version="1.0",lifespan=lifespan,description="Finds faces (Viola-Jones) and tells whose they are (eigenfaces).\n\n"
+		"**To train a detector:**\n\n"
 		"1. Send your images to `POST /datasets`.\n2. Start a training with `POST /trainings`, and follow it in `GET /trainings/{id}`.\n"
 		"3. Use the detector in `POST /models/{id}/detect`. The model has the same id as the training.\n\n"
-		"There is always a model called `default`, that comes with the library.")
+		"There is always a model called `default`, that comes with the library.\n\n"
+		"**To recognise people:**\n\n"
+		"1. Send their photos to `POST /recognizers`.\n2. See who is in a photo with `POST /recognizers/{name}/identify`.\n\n"
+		"It is made to learn and to experiment, not for security.")
+	recognizers = Recognizers(store.folder)
 	app.add_middleware(Guard)
 	app.add_middleware(TrustedHostMiddleware,allowed_hosts=["127.0.0.1","localhost"])
 
@@ -152,6 +196,10 @@ def create_app(store,threads=0):
 
 	@app.exception_handler(facetrain.DatasetError)
 	async def bad_dataset(request,e):
+		return JSONResponse({"detail":str(e)},422)
+
+	@app.exception_handler(photos.PhotoError)
+	async def bad_photo(request,e):
 		return JSONResponse({"detail":str(e)},422)
 
 	missing = {404:{"description":"It does not exist"}}
@@ -260,5 +308,68 @@ def create_app(store,threads=0):
 			min_face = int(min(grey.shape)*0.05)
 		found = facedetect.Detector(path).detect(grey,min(min_face,max(grey.shape)+1))
 		return {"width":width,"height":height,"faces":[b._asdict() for b in found if b.windows>=min_windows]}
+
+	@app.get("/recognizers",tags=["recognizers"],summary="List the recognizers")
+	def list_recognizers() -> List[Recognizer]:
+		return recognizers.list()
+
+	@app.post("/recognizers",status_code=201,tags=["recognizers"],summary="Learn some people",responses=conflicting)
+	def add_recognizer(
+		name: Annotated[str,Form(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",description="Of the recognizer. Letters, digits, - and _")],
+		people: Annotated[UploadFile,File(description="A zip")],
+		min_face: Annotated[Optional[int],Form(ge=1,description="Side of the smallest face, in pixels. By default, 5% of the shorter side of each photo")] = None,
+		min_windows: Annotated[int,Form(ge=1,description="Ignore the faces that were found in fewer windows")] = photos.MIN_WINDOWS
+	) -> NewRecognizer:
+		'''
+		The zip needs one folder for each person, with the name of the person, and their photos inside: at least two people, and
+		better with five photos or more of each. In each photo, the person has to be the only main face.
+
+		It answers when everything is done: each photo takes about a tenth of a second. The photos are not kept, but the
+		recognizer is personal data too: it has the names, and something close to the faces.
+		'''
+		return recognizers.add(name,people.file,min_face,min_windows)
+
+	@app.get("/recognizers/{name}",tags=["recognizers"],summary="See who it knows, and how well it should work",responses=missing)
+	def recognizer(name: str) -> Recognizer:
+		return recognizers.get(name)
+
+	@app.delete("/recognizers/{name}",status_code=204,tags=["recognizers"],summary="Delete it",responses=missing)
+	def delete_recognizer(name: str) -> None:
+		recognizers.delete(name)
+
+	@app.get("/recognizers/{name}/file",tags=["recognizers"],summary="Download it",response_class=FileResponse,responses=missing)
+	def recognizer_file(name: str):
+		'''The model file, for `facerec.FaceRecognizer.load(file)` and for `faces identify --model`.'''
+		return FileResponse(recognizers.file(name),media_type="application/octet-stream",filename=name+".npz")
+
+	picture = {**missing,200:{"description":"A picture","content":{"image/png":{}}}}
+
+	@app.get("/recognizers/{name}/average",tags=["recognizers"],summary="See the average face",response_class=Response,responses=picture)
+	def average(name: str):
+		return Response(recognizers.average(name),media_type="image/png")
+
+	@app.get("/recognizers/{name}/eigenfaces/{number}",tags=["recognizers"],summary="See an eigenface",response_class=Response,responses=picture)
+	def eigenface(name: str,number: Annotated[int,Path(ge=1,description="1 is the most important")]):
+		'''Light and dark are where the faces differ the most along it, in opposite ways. The middle grey is where they don't.'''
+		return Response(recognizers.eigenface(name,number),media_type="image/png")
+
+	@app.post("/recognizers/{name}/identify",tags=["recognizers"],summary="Tell who is in a photo",responses={**missing,**conflicting})
+	def identify(name: str,
+		photo: Annotated[UploadFile,File()],
+		threshold: Annotated[Optional[float],Query(ge=0,le=2,description="Another threshold, only this time. Lower gives fewer wrong names, and more unknown")] = None,
+		similar: Annotated[int,Query(ge=1,le=100,description="How many people the ranking has, at most")] = 3,
+		min_face: Annotated[Optional[int],Query(ge=1,description="Side of the smallest face, in pixels. By default, 5% of the shorter side of the photo")] = None,
+		min_windows: Annotated[int,Query(ge=1,description="Ignore the faces that were found in fewer windows")] = photos.MIN_WINDOWS
+	) -> Identification:
+		recognizer = recognizers.load(name)
+		if threshold is not None:
+			recognizer.threshold = threshold
+		grey = photos.to_grey(photos.read_photo(not_too_large(photo.file),"The photo"))
+		height,width = grey.shape
+		faces = []
+		for box,match in photos.identify(recognizer,grey,min_face,min_windows):
+			ranking = recognizer.ranking(facerec.prepare_face(grey,box))[:similar]
+			faces.append({**box._asdict(),**match._asdict(),"ranking":[{"name":n,"distance":d} for n,d in ranking]})
+		return {"width":width,"height":height,"threshold":recognizer.threshold,"faces":faces}
 
 	return app

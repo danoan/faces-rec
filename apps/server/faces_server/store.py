@@ -4,6 +4,8 @@
 	models/ID/training.json		what was asked, and how it is going
 	models/ID/cascade			the detector, up to the last stage that was done
 	dataset/uploads/NAME		the datasets that were sent
+
+The recognizers are in recognizers.py
 '''
 import datetime
 import glob
@@ -100,7 +102,7 @@ class Store():
 			raise Conflict("There is already a dataset called "+name)
 		try:
 			with zipfile.ZipFile(file) as z:
-				faces,scenes = _zip_images(z)
+				faces,scenes = _zip_groups(z)
 				os.makedirs(self._uploads,exist_ok=True)
 				report = write_dataset(faces,scenes,os.path.join(self._uploads,name),validation=validation,mirror=mirror)
 		except zipfile.BadZipFile as e:
@@ -150,34 +152,47 @@ class Store():
 		return path
 
 
-def _zip_images(z):
-	groups = {"faces":{},"scenes":{}}
+def zip_images(z,error):
+	'''For each image of the zip, the parts of its path and a function that opens it. error: the exception to raise'''
 	total = 0
 	files = z.infolist()
 	if len(files)>MAX_FILES:
-		raise facetrain.DatasetError("The zip has more than %d files" % (MAX_FILES,))
+		raise error("The zip has more than %d files" % (MAX_FILES,))
 
 	for info in files:
-		parts = info.filename.replace("\\","/").split("/")
+		parts = _zip_name(info).replace("\\","/").split("/")
 		if info.is_dir() or "__MACOSX" in parts or parts[-1].startswith(".") or not parts[-1].lower().endswith(IMAGES):
 			continue
-		where = next( (i for i,p in enumerate(parts[:-1]) if p.lower() in groups),None )
-		if where is None:
-			continue
-
-		total += info.file_size
-		if info.file_size>MAX_FILE_BYTES or total>MAX_TOTAL_BYTES:
-			raise facetrain.DatasetError("The images of the zip are too large")
 
 		def read(info=info):
 			try:
 				return io.BytesIO(z.read(info))
 			except (zipfile.BadZipFile,zlib.error,EOFError,RuntimeError,NotImplementedError) as e:
-				raise facetrain.DatasetError("it could not be taken out of the zip") from e
+				raise error("it could not be taken out of the zip") from e
+		total += info.file_size
+		if info.file_size>MAX_FILE_BYTES or total>MAX_TOTAL_BYTES:
+			raise error("The images of the zip are too large")
+		yield parts,read
+
+def _zip_name(info):
+	#Some programs write the names in UTF-8 without saying so, and then the accents come out wrong
+	if not info.flag_bits & 0x800:
+		try:
+			return info.filename.encode("cp437").decode("utf-8")
+		except UnicodeError:
+			pass
+	return info.filename
+
+def _zip_groups(z):
+	groups = {"faces":{},"scenes":{}}
+	for parts,read in zip_images(z,facetrain.DatasetError):
+		where = next( (i for i,p in enumerate(parts[:-1]) if p.lower() in groups),None )
+		if where is None:
+			continue
 		group = groups[parts[where].lower()]
 		name = "/".join(parts[where+1:])
 		if name in group:
-			raise facetrain.DatasetError("The zip has two images called "+info.filename)
+			raise facetrain.DatasetError("The zip has two images called "+"/".join(parts))
 		group[name] = read
 
 	for g in groups:

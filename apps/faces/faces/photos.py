@@ -21,10 +21,11 @@ class PhotoError(Exception):
 	pass
 
 
-def read_photo(path):
-	'''The photo in colour, turned as the camera says'''
+def read_photo(path,name=None):
+	'''The photo in colour, turned as the camera says. path can also be an open file, and then name is how the errors call it'''
+	path,file = name or path,path
 	try:
-		with Image.open(path) as img:
+		with Image.open(file) as img:
 			return ImageOps.exif_transpose(img).convert("RGB")
 	except FileNotFoundError:
 		raise PhotoError("%s does not exist" % (path,)) from None
@@ -65,13 +66,24 @@ def read_people(folder):
 		raise PhotoError("%s has no photos. It needs one folder for each person, with their photos inside" % (folder,))
 	return photos
 
-def enroll(folder,min_face=None,min_windows=MIN_WINDOWS):
-	'''Returns the recognizer, how many photos of each person it has, and the list of (path, why it was skipped)'''
+def enroll(people,min_face=None,min_windows=MIN_WINDOWS):
+	'''
+		people: a folder that has one folder for each person, or a dict with the photos of each person: {"Ana":["1.jpg",...]}
+		Returns the recognizer, how many photos of each person it has, and the list of (path, why it was skipped)
+	'''
+	if isinstance(people,dict):
+		photos = [(person,path) for person in sorted(people) for path in people[person]]
+	else:
+		photos = read_people(people)
+	return enroll_files([(person,path,path) for person,path in photos],min_face,min_windows)
+
+def enroll_files(photos,min_face=None,min_windows=MIN_WINDOWS):
+	'''Like enroll. photos: (person, name of the photo, its path or open file) of each one. If the third is a function, it is called to open it'''
 	detector = facedetect.Detector()
 	faces,names,skipped = [],[],[]
-	for person,path in read_people(folder):
+	for person,path,file in photos:
 		try:
-			grey = to_grey(read_photo(path))
+			grey = to_grey(read_photo(file() if callable(file) else file,path))
 			box = main_face(find_faces(detector,grey,min_face,min_windows))
 		except PhotoError as e:
 			skipped.append( (path,str(e)) )
@@ -86,8 +98,9 @@ def enroll(folder,min_face=None,min_windows=MIN_WINDOWS):
 		reasons = "".join("\n  %s: %s" % s for s in skipped)
 		raise PhotoError("The %d photos that could be used are not enough: %s%s" % (len(faces),e,reasons)) from e
 
-def identify(recognizer,grey,min_face=None,min_windows=MIN_WINDOWS):
-	'''Lists (box, match) of each face'''
+def identify(recognizer,photo,min_face=None,min_windows=MIN_WINDOWS):
+	'''photo: its path, or a 2-D array of grey levels. Lists (box, match) of each face'''
+	grey = photo if isinstance(photo,np.ndarray) else to_grey(read_photo(photo))
 	return [(box,recognizer.identify(facerec.prepare_face(grey,box))) for box in find_faces(facedetect.Detector(),grey,min_face,min_windows)]
 
 def draw(photo,boxes,labels,path):

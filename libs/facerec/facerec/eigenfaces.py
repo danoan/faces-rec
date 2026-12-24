@@ -40,6 +40,11 @@ class Eigenfaces():
 		self.faces = A.dot(W[:,:useful])
 		self.faces = self.faces/np.linalg.norm(self.faces,axis=0)
 
+		#An eigenface and its negative are the same direction, and which one comes out depends on the computer.
+		#It is always the one whose largest number is positive
+		largest = np.abs(self.faces).argmax(axis=0)
+		self.faces = self.faces*np.sign(self.faces[largest,np.arange(useful)])
+
 	def project(self,Y):
 		#The images are compared with the ones of X, so it is the average of X that has to be subtracted
 		return self.faces.T.dot(Y - self.mean)

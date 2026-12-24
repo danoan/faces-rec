@@ -12,7 +12,7 @@ def dataset(text):
 	return name,os.path.abspath(folder)
 
 def main(argv=None):
-	parser = argparse.ArgumentParser(prog="faces-server",description="Trains face detectors, and uses them, through HTTP. Only this computer can reach it.")
+	parser = argparse.ArgumentParser(prog="faces-server",description="Trains face detectors, finds faces and tells whose they are, through HTTP. Only this computer can reach it.")
 	parser.add_argument("--folder",default=".",help="where the models and the datasets that are sent are kept, in models and dataset/uploads (default: this folder)")
 	parser.add_argument("--dataset",type=dataset,action="append",default=[],metavar="NAME=FOLDER",help="offer a dataset that is already in this computer. It can be repeated")
 	parser.add_argument("--port",type=int,default=8000)

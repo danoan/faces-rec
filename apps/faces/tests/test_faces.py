@@ -9,6 +9,7 @@ import unittest
 import numpy as np
 from PIL import Image
 
+import faces
 from faces import cli,photos
 
 SEINFELD = os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","..","..","dataset","samples","raw_validacao_analise","seinfeld.pgm")
@@ -16,6 +17,21 @@ SEINFELD = os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","..","..
 #Part of the photo around each person
 PEOPLE = {"Kramer":(40,45,170,190),"George":(170,95,290,230),"Elaine":(265,150,385,240),"Jerry":(345,90,480,230)}
 
+
+def people_photos():
+	'''Some photos of each person: the same face with other framing, size, light and noise'''
+	rnd = np.random.RandomState(0)
+	photos = {}
+	with Image.open(SEINFELD) as img:
+		img = img.convert("L")
+		for person,box in PEOPLE.items():
+			photos[person] = []
+			for k in range(4):
+				dx,dy = rnd.randint(-6,7,2)
+				part = np.array(img.crop((box[0]+dx,box[1]+dy,box[2]+dx,box[3]+dy)).resize((260,int(260*(box[3]-box[1])/(box[2]-box[0])))),float)
+				part = np.clip(part*rnd.uniform(0.6,1.1)+rnd.normal(0,4,part.shape),0,255).astype(np.uint8)
+				photos[person].append(Image.fromarray(part))
+	return photos
 
 def run(*argv):
 	out,err = io.StringIO(),io.StringIO()
@@ -30,17 +46,10 @@ class TestFaces(unittest.TestCase):
 	def setUpClass(cls):
 		cls.temporary = tempfile.TemporaryDirectory()
 		cls.folder = cls.temporary.name
-		rnd = np.random.RandomState(0)
-		with Image.open(SEINFELD) as img:
-			img = img.convert("L")
-			for person,box in PEOPLE.items():
-				os.makedirs(os.path.join(cls.folder,"people",person))
-				for k in range(4):
-					#The same face with other framing, size, light and noise
-					dx,dy = rnd.randint(-6,7,2)
-					part = np.array(img.crop((box[0]+dx,box[1]+dy,box[2]+dx,box[3]+dy)).resize((260,int(260*(box[3]-box[1])/(box[2]-box[0])))),float)
-					part = np.clip(part*rnd.uniform(0.6,1.1)+rnd.normal(0,4,part.shape),0,255).astype(np.uint8)
-					Image.fromarray(part).save(os.path.join(cls.folder,"people",person,"%d.png" % (k,)))
+		for person,images in people_photos().items():
+			os.makedirs(os.path.join(cls.folder,"people",person))
+			for k,image in enumerate(images):
+				image.save(os.path.join(cls.folder,"people",person,"%d.png" % (k,)))
 		cls.model = os.path.join(cls.folder,"my.npz")
 		cls.enrolled = run("enroll",os.path.join(cls.folder,"people"),"--model",cls.model)
 
@@ -53,6 +62,23 @@ class TestFaces(unittest.TestCase):
 		self.assertEqual((code,err),(0,""))
 		self.assertIn("4 people saved in %s" % (self.model,),out)
 		self.assertIn("refused",out)
+
+	def test_from_python(self):
+		people = {p:[os.path.join(self.folder,"people",p,"%d.png" % (k,)) for k in range(4)] for p in PEOPLE}
+		people["Elaine"].append(os.path.join(self.folder,"nothing.png"))
+		recognizer,counts,skipped = faces.enroll(people)
+		#Every photo is either used or skipped, with the reason
+		lost = [path for path,_ in skipped]
+		self.assertIn(people["Elaine"][-1],lost)
+		self.assertEqual(counts,{p:sum(path not in lost for path in people[p]) for p in PEOPLE})
+		self.assertGreaterEqual(min(counts.values()),2)
+		self.assertEqual(recognizer.threshold,faces.enroll(os.path.join(self.folder,"people"))[0].threshold)
+
+		(box,match),*others = faces.identify(recognizer,people["Jerry"][0])
+		self.assertEqual((match.name,others),("Jerry",[]))
+		with Image.open(people["Jerry"][0]) as img:
+			self.assertEqual(faces.identify(recognizer,np.array(img)),[(box,match)])
+		self.assertRaises(faces.PhotoError,faces.identify,recognizer,self.folder+"/nothing.png")
 
 	def test_detect(self):
 		drawing = os.path.join(self.folder,"drawn.png")

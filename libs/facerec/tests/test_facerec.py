@@ -62,6 +62,7 @@ class TestRecognizer(unittest.TestCase):
 			self.assertEqual(os.listdir(folder),["model"])
 			loaded = facerec.FaceRecognizer.load(path)
 			self.assertEqual((loaded.threshold,loaded.expected_known),(self.recognizer.threshold,self.recognizer.expected_known))
+			np.testing.assert_array_equal(loaded.eigenfaces,self.recognizer.eigenfaces)
 			for i in (4,9,60):
 				self.assertEqual(loaded.identify(self.faces[i]),self.recognizer.identify(self.faces[i]))
 
@@ -75,6 +76,39 @@ class TestRecognizer(unittest.TestCase):
 				np.savez(f,version="faces-rec-model-1",names=np.array([{"a":1}],dtype=object))
 			self.assertRaises(facerec.ModelError,facerec.FaceRecognizer.load,path)
 			self.assertRaises(FileNotFoundError,facerec.FaceRecognizer.load,path+"x")
+
+	def test_look_inside(self):
+		r = self.recognizer
+		E = r.eigenfaces.reshape(len(r.eigenvalues),-1)
+		self.assertEqual(r.eigenfaces.shape[1:],(32,32))
+		np.testing.assert_allclose(E.dot(E.T),np.eye(len(E)),atol=1e-9)
+		self.assertTrue( (np.diff(r.eigenvalues)<=0).all() )
+		self.assertTrue( (E.max(axis=1)>=-E.min(axis=1)).all() )		#Not their negatives
+		np.testing.assert_allclose(r.average_face,np.mean([self.faces[i] for i in self.db],axis=0),atol=1e-9)
+
+		#What is compared are the descriptions
+		a,b = r.describe(self.faces[4]),r.describe(self.faces[0])
+		self.assertAlmostEqual(np.linalg.norm(a),1)
+		self.assertLessEqual(r.identify(self.faces[4]).distance,np.linalg.norm(a-b)+1e-9)
+
+		#With more eigenfaces, it is more like the face
+		face = self.faces[0].astype(float)
+		errors = [np.linalg.norm(r.rebuild(self.faces[0],n)-face) for n in range(len(E)+1)]
+		self.assertTrue( (np.diff(errors)<=1e-6).all() )
+		self.assertLess(errors[-1],errors[0]/2)
+		np.testing.assert_allclose(r.rebuild(self.faces[0],0),r.average_face)
+		np.testing.assert_allclose(r.rebuild(self.faces[0]),r.rebuild(self.faces[0],len(E)))
+
+		for i in (4,60):
+			ranking,match = r.ranking(self.faces[i]),r.identify(self.faces[i])
+			self.assertEqual(ranking[0],(match.closest,match.distance))
+			self.assertEqual(sorted(n for n,_ in ranking),sorted(set(self.names[:50])))
+			self.assertEqual([d for _,d in ranking],sorted(d for _,d in ranking))
+
+		empty = facerec.FaceRecognizer()
+		for look in (lambda: empty.average_face,lambda: empty.eigenfaces,lambda: empty.describe(face),lambda: empty.rebuild(face),lambda: empty.ranking(face)):
+			self.assertRaises(ValueError,look)
+		self.assertRaises(ValueError,r.rebuild,face[:20])
 
 	def test_one_photo_of_each_person(self):
 		faces,names = drawn_people(8,2,noise=5)
