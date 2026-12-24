@@ -7,7 +7,7 @@ Builds the folders used to train and to test the face detector:
 
 	training_images/faces, validation_images/faces          24x24 crops of LFW
 	training_images/non_faces, validation_images/non_faces  SUN2012 photos where nobody was annotated
-	test_images/labels_faces.txt, labels_non_faces.txt      whole LFW and SUN2012 photos, for evaluate.out
+	test_images/labels_faces.txt, labels_non_faces.txt      whole LFW and SUN2012 photos, for evaluate
 
 Each person and each photo is in only one of training, validation and test.
 Needs pillow.

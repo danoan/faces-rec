@@ -61,14 +61,14 @@ validation and test folders, with no person or photo in more than one of them (i
 computers: change their `PROJECT_PATH`, or delete that line to use this folder.
 
     cd apps/training
-    build/bin/trainer.out -c config/24x24/lfw_sun.conf -a 24 -b 24 -s 2 -w 4 -h 4 -m 0.5 -t 0.995 -d 0.9 -f 1e-6 \
+    build/bin/trainer -c config/24x24/lfw_sun.conf -a 24 -b 24 -s 2 -w 4 -h 4 -m 0.5 -t 0.995 -d 0.9 -f 1e-6 \
         -n 25 -x 200 -j 5000 -v 1300 -l 5000 -k 5000 -y 5000 -z 1 -F 6
 
 The cascade is saved after each stage in `models/states`. The rates that are printed are measured on
 the validation images. To use a cascade (`-O` is relative to `models`, `-Z` to `dataset`):
 
-    build/bin/detector.out -O states/NAME -Z /samples/raw_validacao_analise/seinfeld.pgm -M 40 -R
-    build/bin/evaluate.out ../../models/states/NAME ../../dataset/samples/raw_validacao_analise/labels.txt
+    build/bin/detector -O states/NAME -Z /samples/raw_validacao_analise/seinfeld.pgm -M 40 -R
+    build/bin/evaluate ../../models/states/NAME ../../dataset/samples/raw_validacao_analise/labels.txt
 
 `-M` is the smallest face in pixels, `-R` saves the image with the faces in `output/detector`, `-V` opens
 it in a window. `-?` lists every option.

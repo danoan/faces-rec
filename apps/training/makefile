@@ -19,7 +19,7 @@ ALL_CXXFLAGS := -std=gnu++14 $(CXXFLAGS) $(WAND) -I. -I$(LIBRARY)/cpp -DPROJECT_
 
 SRC := $(wildcard util/source/*.cpp util/source/*.c features/source/*.cpp trainer/source/*.cpp)
 OBJ := $(addprefix build/,$(addsuffix .o,$(SRC))) $(LIBRARY)/build/libfacedetect.a
-BIN := $(addprefix build/bin/,detector.out trainer.out featureViewer.out evaluate.out)
+BIN := $(addprefix build/bin/,detector trainer featureViewer evaluate)
 TESTS := $(patsubst tests/%.cpp,build/bin/%,$(wildcard tests/test_*.cpp))
 
 all: $(BIN)
@@ -34,10 +34,10 @@ build/%.o: %
 	@mkdir -p $(@D)
 	$(CXX) $(ALL_CXXFLAGS) -x c++ -c $< -o $@
 
-build/bin/detector.out: build/viola/source/mainDetector.cpp.o
-build/bin/trainer.out: build/viola/source/mainTrainer.cpp.o
-build/bin/featureViewer.out: build/viola/source/mainFeatureViewer.cpp.o
-build/bin/evaluate.out: build/viola/source/mainEvaluate.cpp.o
+build/bin/detector: build/viola/source/mainDetector.cpp.o
+build/bin/trainer: build/viola/source/mainTrainer.cpp.o
+build/bin/featureViewer: build/viola/source/mainFeatureViewer.cpp.o
+build/bin/evaluate: build/viola/source/mainEvaluate.cpp.o
 $(TESTS): build/bin/%: build/tests/%.cpp.o
 
 $(BIN) $(TESTS): $(OBJ)

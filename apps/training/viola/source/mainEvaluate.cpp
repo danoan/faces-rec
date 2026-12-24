@@ -1,7 +1,7 @@
 /*
 Measures a cascade on labelled images:
 
-    evaluate.out [options of detector.out] cascade labels.txt
+    evaluate [options of detector] cascade labels.txt
 
 Each line of labels.txt is an image (relative to the folder of labels.txt) and one of its faces:
 image x1 y1 x2 y2. An image with more faces takes more lines, and one without faces has only its name.
