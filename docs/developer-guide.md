@@ -206,6 +206,10 @@ mkdocs serve          # http://127.0.0.1:8000, updated as you write
 mkdocs build          # the site, in the folder site. Stops if a link is broken
 ```
 
+Each push to `master`, merged pull requests included, publishes the site in <https://danoan.github.io/faces-rec/>. The job is
+in `.github/workflows/docs.yml`, and its results are in the tab *Actions* on GitHub. If the build fails, the published site
+stays as it was. The job doesn't compile the C++ code: after changing the lesson, run `make page` and commit the result.
+
 ## The lesson
 
 [How does a computer find a face?](lesson/index.html) is a page for high-school students. It runs this same C++ code, compiled

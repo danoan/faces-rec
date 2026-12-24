@@ -48,8 +48,9 @@ To run the tests without installing (they need `numpy` and `pillow`):
 Training the detector (apps/training)
 =====================================
 
-The documentation is in `docs`, starting with [the overview](docs/index.md): how to prepare the images, train and measure
-a detector, what each program does, and how the code is organised. To read it as a site:
+The documentation is in https://danoan.github.io/faces-rec/: how to prepare the images, train and measure a detector, what
+each program does, and how the code is organised. Its files are in `docs`, starting with [the overview](docs/index.md). To
+see your changes as a site:
 
     pip install -r docs/requirements.txt
     mkdocs serve
