@@ -65,8 +65,8 @@ class Experiment1(Experiment):
 		the test.
 	"""
 	def setup(self):
-		self.Y = misc.create_image_database("%s/my_database" % (config.DATASET_PATH,),6)		#Test Matrix of Image Column Vectors
-		self.X =  misc.create_image_database("%s/my_database" % (config.DATASET_PATH,),4)		#Database Matrix of Image Column Vectors		
+		self.Y = misc.create_image_database("%s/samples/my_database" % (config.DATASET_PATH,),6)		#Test Matrix of Image Column Vectors
+		self.X =  misc.create_image_database("%s/samples/my_database" % (config.DATASET_PATH,),4)		#Database Matrix of Image Column Vectors		
 		return self
 
 	def run(self):
@@ -192,5 +192,5 @@ class ExperimentFriends(Experiment):
 		return self	
 
 if __name__=="__main__":
-	#From the src_python folder: python3 -m pca.experiments
+	#From the experiments folder: python3 -m eigenfaces.experiments
 	Experiment3().setup().run()

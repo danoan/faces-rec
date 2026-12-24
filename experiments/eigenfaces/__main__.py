@@ -1,6 +1,7 @@
 #coding:utf-8
+#From the experiments folder: python3 -m eigenfaces
 
-from pca import experiments
+from eigenfaces import experiments
 
 def run_pca_experiments():
 	experiments.Experiment1().setup().run()

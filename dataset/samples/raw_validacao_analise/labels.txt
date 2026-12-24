@@ -1,4 +1,4 @@
-# image x1 y1 x2 y2, one face per line. Taken from src_python/treinador/labeled_images.py
+# image x1 y1 x2 y2, one face per line. Taken from archive/treinador/labeled_images.py
 seinfeld.pgm 68 89 142 170
 seinfeld.pgm 188 129 267 210
 seinfeld.pgm 284 177 365 257

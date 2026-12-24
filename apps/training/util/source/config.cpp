@@ -78,7 +78,7 @@ int Config::VIEWER_FEATURE_ID;  //e
 // std::string Config::PROJECT_PATH = "/home/users/danielantunes/Documentos/faces-rec";
 std::string Config::PROJECT_PATH = PROJECT_ROOT;
 std::string Config::LOG_PATH = PROJECT_PATH + "/log";
-std::string Config::CLASSIFIERS_PATH = PROJECT_PATH + "/classifiers";
+std::string Config::CLASSIFIERS_PATH = PROJECT_PATH + "/models";
 std::string Config::STATES_PATH = CLASSIFIERS_PATH + "/states";
 std::string Config::DATASET_PATH =  PROJECT_PATH + "/dataset";
 std::string Config::ATT_FACES_PATH = DATASET_PATH + "/att_faces";  
@@ -310,7 +310,12 @@ int Config::readConfigFile(std::string file_path){
     std::ifstream ifs(file_path.c_str());
     if(!ifs) throw std::runtime_error("Config file could not be opened: " + file_path);
 
-    readParam(ifs,"",Config::PROJECT_PATH);
+    //PROJECT_PATH is optional. Without it, the project is the folder where the program was compiled
+    std::string first;
+    std::streampos start = ifs.tellg();
+    ifs >> first;
+    ifs.seekg(start);
+    if(first.compare(0,12,"PROJECT_PATH")==0) readParam(ifs,"",Config::PROJECT_PATH);
     if(isFile(Config::PROJECT_PATH)) throw std::runtime_error("PROJECT_PATH in " + file_path + " is not a directory: " + Config::PROJECT_PATH);
     readParam(ifs,Config::PROJECT_PATH, Config::LOG_PATH);
     readParam(ifs,Config::PROJECT_PATH, Config::CLASSIFIERS_PATH);

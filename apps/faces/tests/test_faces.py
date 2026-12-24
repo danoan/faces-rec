@@ -11,7 +11,7 @@ from PIL import Image
 
 from faces import cli,photos
 
-SEINFELD = os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","..","..","dataset","raw_validacao_analise","seinfeld.pgm")
+SEINFELD = os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","..","..","dataset","samples","raw_validacao_analise","seinfeld.pgm")
 
 #Part of the photo around each person
 PEOPLE = {"Kramer":(40,45,170,190),"George":(170,95,290,230),"Elaine":(265,150,385,240),"Jerry":(345,90,480,230)}

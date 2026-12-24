@@ -51,7 +51,7 @@ void detectFaces(std::string img_path, std::string classifier_path){
     if(Config::DETECTOR_DRAW==1 || Config::DETECTOR_DISPLAY){
         std::string save_path;
         if(Config::DETECTOR_DRAW==1){
-            save_path = Config::PROJECT_PATH + "/analysis/detector_output/img_det.pgm";
+            save_path = Config::PROJECT_PATH + "/output/detector/img_det.pgm";
             makeParentDirs(save_path);
         }
         drawDetections(img_path,faces,save_path,Config::DETECTOR_DISPLAY);

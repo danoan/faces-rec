@@ -1,7 +1,10 @@
 build/
+venv/
 *.egg-info/
 _native*.so
 log/
+output/
+saida.png
 __pycache__/
 *.pyc
 

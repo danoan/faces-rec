@@ -22,6 +22,10 @@ on the photos. Measured with `apps/faces/evaluate.py`, with 5 photos of each per
     libs/facerec        tells whose face it is. Python
     apps/faces          the program above, which only uses the two libraries
     apps/training       the programs that train and measure the detector
+    experiments         recognition experiments with eigenfaces, apart from the program
+    dataset/samples     the few images that the tests use. The datasets that are downloaded go to dataset too
+    models              the cascades made by the training
+    archive             the original code and results of 2013 and 2014, not used any more
 
 In Python:
 
@@ -60,25 +64,24 @@ computers: change their `PROJECT_PATH`, or delete that line to use this folder.
     build/bin/trainer.out -c config/24x24/lfw_sun.conf -a 24 -b 24 -s 2 -w 4 -h 4 -m 0.5 -t 0.995 -d 0.9 -f 1e-6 \
         -n 25 -x 200 -j 5000 -v 1300 -l 5000 -k 5000 -y 5000 -z 1 -F 6
 
-The cascade is saved after each stage in `classifiers/states`. The rates that are printed are measured on
-the validation images. To use a cascade (`-O` is relative to `classifiers`, `-Z` to `dataset`):
+The cascade is saved after each stage in `models/states`. The rates that are printed are measured on
+the validation images. To use a cascade (`-O` is relative to `models`, `-Z` to `dataset`):
 
-    build/bin/detector.out -O states/NAME -Z /raw_validacao_analise/seinfeld.pgm -M 40 -R
-    build/bin/evaluate.out ../../classifiers/states/NAME ../../dataset/raw_validacao_analise/labels.txt
+    build/bin/detector.out -O states/NAME -Z /samples/raw_validacao_analise/seinfeld.pgm -M 40 -R
+    build/bin/evaluate.out ../../models/states/NAME ../../dataset/samples/raw_validacao_analise/labels.txt
 
-`-M` is the smallest face in pixels, `-R` saves the image with the faces in `analysis/detector_output`, `-V` opens
+`-M` is the smallest face in pixels, `-R` saves the image with the faces in `output/detector`, `-V` opens
 it in a window. `-?` lists every option.
 
 The cascade that the library uses is `libs/facedetect/facedetect/data/cascade_lfw_sun_24x24`.
 
-The cascades that are in `classifiers` are from before the features were normalised. They cannot be loaded any
-more and have to be trained again. `src_c` only has what is not built any
-more, like the CUDA trainer (`trainer/source/*.cu`), which still computes the old features.
+The cascades that are in `archive/classifiers` are from before the features were normalised, and cannot be loaded any
+more. The CUDA trainer, in `archive/src_c`, still computes the old features and is not built.
 
-Recognition experiments (src_python/pca)
-========================================
+Recognition experiments (experiments/eigenfaces)
+================================================
 
-    pip install -r src_python/pca/requirements.txt
-    cd src_python
-    python3 -m unittest pca.test.test_pca
-    python3 main.py       # the experiments; 2 and 3 need the AT&T faces in dataset/att_faces
+    pip install -r experiments/eigenfaces/requirements.txt
+    cd experiments
+    python3 -m unittest eigenfaces.test.test_experiments
+    python3 -m eigenfaces       # the experiments; 2 and 3 need the AT&T faces in dataset/att_faces

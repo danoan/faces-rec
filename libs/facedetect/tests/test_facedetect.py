@@ -10,7 +10,7 @@ from PIL import Image
 
 import facedetect
 
-SEINFELD = os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","..","..","dataset","raw_validacao_analise","seinfeld.pgm")
+SEINFELD = os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","..","..","dataset","samples","raw_validacao_analise","seinfeld.pgm")
 
 
 class TestDetector(unittest.TestCase):
