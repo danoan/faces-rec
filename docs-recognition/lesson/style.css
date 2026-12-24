@@ -1,0 +1,56 @@
+/* Only what is not in base.css, the style of the other lesson: docs/lesson/style.css */
+:root{--accent:#00796b;--series:#00897b;--wash:#e0f2ef;--second:#b25e00}
+@media (prefers-color-scheme:dark){
+	:root{--accent:#4fc3b3;--series:#26a69a;--wash:#15302d;--second:#f0a04b}
+}
+main[inert]{opacity:.55}
+.loading{max-width:960px;margin:20px auto 0;padding:0 20px;display:flex;gap:12px;align-items:center;font-weight:600}
+.loading[hidden]{display:none}
+.spinner{flex:none;width:22px;height:22px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:turn 1s linear infinite}
+@keyframes turn{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+
+canvas{image-rendering:pixelated}
+canvas.still{cursor:default;touch-action:auto}
+figure{margin:0;font-size:16px;line-height:1.4}
+figcaption{margin-top:6px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,192px));gap:20px}
+.trio canvas{width:100%}
+.two-only{grid-template-columns:repeat(2,minmax(0,256px))}
+.sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px 28px;margin:12px 0}
+.ends{display:flex;justify-content:space-between;font-size:14px;color:var(--soft)}
+.small-first{grid-template-columns:minmax(0,320px) minmax(0,1fr)}
+.faces canvas{width:34px;height:34px}
+.faces{gap:4px}
+.faces canvas.off{opacity:.2}
+.sum-of-faces{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.sum-of-faces>span{font-size:30px;font-weight:600;padding-bottom:28px}
+.sum-of-faces canvas{width:min(160px,24vw)}
+.gallery{gap:14px}
+.gallery .tile canvas{width:92px;height:92px}
+.best canvas{width:72px;height:72px}
+.meter{height:16px;background:var(--grid);border-radius:4px;margin:0 0 14px}
+.meter span{display:block;height:100%;background:var(--series);border-radius:4px}
+.mixer>label{display:grid;grid-template-columns:44px 1fr 44px;gap:12px;align-items:center;margin-bottom:6px;font-variant-numeric:tabular-nums}
+.mixer canvas{width:44px;height:44px}
+.mixer output{text-align:right}
+.bars .fill{height:14px;border-radius:0 4px 4px 0;background:var(--series);min-width:2px}
+.bars .first{font-weight:700}
+.bars div.line{grid-template-columns:80px 1fr}
+.key{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin:0 5px 0 8px}
+.key.one{background:var(--series)}.key.other{background:var(--second)}
+#d-plot,#s-plot{user-select:none;-webkit-user-select:none}
+#d-plot{cursor:grab}
+.trio+label{margin-top:16px}
+#c-numbers{cursor:default;touch-action:auto}
+#y-canvas{width:100%;height:auto;max-height:70vh;object-fit:contain;background:var(--code);image-rendering:auto}
+input[type=text]{font:inherit;width:100%;padding:8px 12px;border:1px solid var(--soft);border-radius:8px;background:var(--surface);color:var(--text)}
+.person{border-top:1px solid var(--line);padding:10px 0}
+.person p{margin:0 0 6px;display:flex;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
+.person .tiles{gap:5px}
+.person canvas{width:44px;height:44px}
+.person .tile{padding:0;border:0;border-radius:4px;background:none}
+.person .tile:hover{opacity:.5}
+.foot{font-size:15px;color:var(--soft);padding-bottom:30px}
+.hidden-label{font-size:0}
+@media (max-width:760px){.small-first{grid-template-columns:minmax(0,1fr)} .trio{gap:12px} figure{font-size:14px} .small-first>div>canvas{max-width:320px}}

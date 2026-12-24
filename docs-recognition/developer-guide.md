@@ -28,6 +28,33 @@ the two libraries goes in `apps/faces`.
 
 `identify` does the steps 1 and 3 with every face of the photo, and calls `FaceRecognizer.identify`.
 
+## The HTTP service
+
+`apps/server` is shared with the detection. The recognition is in `faces_server/recognizers.py`, which keeps each recognizer in a
+folder, and in the calls of `app.py` that start with `/recognizers`. See the [HTTP API](http-api.md).
+
+## The lesson
+
+[The lesson](lesson/index.html) runs `libs/facerec` itself in the browser, with [Pyodide](https://pyodide.org), Python compiled to WebAssembly.
+A change in the library is also a change in the lesson.
+
+| | |
+|---|---|
+| `docs-recognition/lesson` | the page: text, drawings and buttons |
+| `apps/lesson-recognition/lesson.py` | what the page asks. It has no mathematics of its own: it calls `facerec` |
+| `apps/lesson-recognition/people.py` | draws the people, so that no photos of anybody are published |
+| `apps/lesson-recognition/page_files.py` | called by MkDocs. Adds to the site the Python code, the detector of [the other lesson](https://danoan.github.io/faces-rec/detection/lesson/index.html), and Pyodide |
+
+Pyodide, with NumPy and Pillow, is about 17 MB (10 MB to download, compressed). It isn't in the repository: it is downloaded from jsDelivr the first time that the
+site is made, to `apps/lesson-recognition/build`, and only used if its SHA-256 is the expected one. The visitors get it from our own site.
+
+```bash
+make -C apps/lesson-recognition test       # needs numpy, pillow and node
+```
+
+The tests check what the text says about the drawings, and that the Python of the browser gives the same answers. If you change `people.py`, or how faces are
+compared, and one of them fails, the text of the lesson may have to change too.
+
 ## Details that matter
 
 - **Images are columns.** In every matrix, each column is an image and each row a pixel.
@@ -52,6 +79,9 @@ They test the package that is installed. To test the code of the repository whil
 make -C libs/facedetect
 export PYTHONPATH=$PWD/libs/facedetect:$PWD/libs/facerec:$PWD/apps/faces
 ```
+
+The ones of the service also need `libs/facetrain` and `apps/server` in `PYTHONPATH`, the packages of `pip install '.[server]'`, and `httpx`:
+`python3 -m unittest discover -s apps/server/tests`.
 
 The tests of `facerec` draw their own faces. The ones of `apps/faces` use one photo, which is in `dataset/samples`.
 

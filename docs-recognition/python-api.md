@@ -1,10 +1,31 @@
 # Python API
 
-Two packages, installed by `pip install .`: `facedetect` finds the faces, and `facerec` tells whose they are.
+Three packages, installed by `pip install .`: `facedetect` finds the faces, `facerec` tells whose they are, and `faces` joins the two.
 
-## Example
+## From photos to names
 
-It does the same as `faces enroll` and `faces identify`, with the [AT&T faces](getting-started.md#get-some-faces):
+`faces` does the same as the [command](command.md):
+
+```python
+import faces
+
+recognizer, counts, skipped = faces.enroll("people")      # one folder for each person
+recognizer.save("my.npz")
+
+for box, match in faces.identify(recognizer, "photo.jpg"):
+    print(match.name or "unknown", box.x, box.y, "distance %.2f" % match.distance)
+```
+
+| Function | What it does |
+|---|---|
+| `enroll(people, min_face=None, min_windows=3)` | learns. `people` is a [folder](photos.md#the-folders), or a dictionary with the photos of each person: `{"Ana": ["1.jpg", "2.jpg"], ...}`. Returns the [recognizer](#facerecognizern_eigenfaces80), how many photos of each person were used, and the list of (photo, why it was skipped) |
+| `identify(recognizer, photo, min_face=None, min_windows=3)` | returns (`Box`, `Match`) for each face. `photo` is a path, or a 2-D array of `uint8` |
+
+Both raise `faces.PhotoError` when the photos can't be used. `min_face` is 5% of the shorter side of the photo unless you give it.
+
+## With the two libraries
+
+To choose each step yourself. This finds, prepares and compares the [AT&T faces](getting-started.md#get-some-faces):
 
 ```python title="example.py"
 import os
@@ -75,6 +96,27 @@ are left when some are hidden to [choose the threshold](index.md#how-the-thresho
 | `expected_known` | share of the faces of known people that should be named right, from 0 to 1. `None` if it could not be tested |
 | `expected_unknown` | share of the strangers that should be refused. `None` too |
 | `names` | whose each enrolled face is |
+
+### Look inside
+
+After `fit` or `load`, to see what it learned. [The lesson](lesson/index.html) is made with these:
+
+| | |
+|---|---|
+| `average_face` | the average of the enrolled faces, an image with numbers from 0 to 255 |
+| `eigenfaces` | the ones that are used, the most important first: an array of images. They have positive and negative numbers |
+| `eigenvalues` | how much the faces differ along each eigenface |
+| `describe(face)` | the numbers that are compared, one for each eigenface. The distance between two faces is the one between their descriptions |
+| `rebuild(face, n=None)` | the face made again with only the `n` first eigenfaces, or with all that are used |
+| `ranking(face)` | list of (name, distance) of everybody, the most similar first |
+
+```python
+import numpy as np
+from PIL import Image
+
+face = recognizer.eigenfaces[0]
+Image.fromarray(np.uint8(127.5 + 127.5 * face / abs(face).max())).resize((256, 256)).save("eigenface.png")
+```
 
 ### Match
 

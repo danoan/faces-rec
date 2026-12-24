@@ -124,6 +124,11 @@ The answer tells how many images there are, and which were skipped and why. A zi
 | `failed` | `error` has the reason |
 | `interrupted` | the service was stopped. The stages already done make a detector, but the training cannot go on |
 
+## Recognise people
+
+The same service tells whose face it is, with the calls that start with `/recognizers`. They are in the
+[documentation of the recognition](https://danoan.github.io/faces-rec/recognition/http-api/).
+
 ## For developers
 
 The service is in `apps/server/faces_server`:
@@ -134,3 +139,4 @@ The service is in `apps/server/faces_server`:
 | `store.py` | the files: `models/ID/training.json`, `models/ID/cascade` and `dataset/uploads/NAME` |
 | `runner.py` | the queue. Starts a process for each training, and stops it |
 | `worker.py` | that process. It calls `facetrain.train` and writes `training.json` |
+| `recognizers.py` | the recognition: `models/recognizers/NAME` |

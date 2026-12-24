@@ -3,10 +3,13 @@
 The recognition tells **whose face it is**. You give it photos of some people, it learns them, and then it names the faces
 of other photos, or says that they are of somebody unknown. The method is called *eigenfaces*.
 
-There are two ways to use it. Both use the same code:
+There are three ways to use it. All use the same code:
 
 - the [`faces` command](command.md), from the terminal
 - the [Python API](python-api.md)
+- the [HTTP API](http-api.md), for programs in any language
+
+To understand how it works, start with [the lesson](lesson/index.html): it needs no programming, and runs the real code in the browser.
 
 ```bash
 faces enroll people/ --model my.npz          # learn the people
@@ -25,6 +28,8 @@ faces identify photo.jpg --model my.npz      # tell who is in a photo
 | `libs/facerec` | The recognition library, in Python. It receives faces that are already found |
 | `libs/facedetect` | Finds the faces in the photos. It comes trained |
 | `apps/faces` | The `faces` command, which joins the two |
+| `apps/server` | The `faces-server` service, for the [HTTP API](http-api.md) |
+| `apps/lesson-recognition` | The code of [the lesson](lesson/index.html) |
 | `apps/faces/evaluate.py` | [Measures](measuring.md) everything, from the photo to the name |
 | `experiments/eigenfaces` | [Experiments](experiments.md) with plain eigenfaces, apart from the command |
 

@@ -24,8 +24,9 @@ is in https://danoan.github.io/faces-rec/recognition/.
     libs/facerec        tells whose face it is. Python
     apps/faces          the program above, which only uses facedetect and facerec
     apps/training       the programs that train and measure the detector
-    apps/server         a service to train and detect through HTTP
-    apps/lesson         the code of docs/lesson, a page that teaches how it works, for high-school students
+    apps/server         a service to train, detect and recognise through HTTP
+    apps/lesson         the code of docs/lesson, a page that teaches how the detection works, for high-school students
+    apps/lesson-recognition   the code of docs-recognition/lesson, the same for the recognition
     experiments         recognition experiments with eigenfaces, apart from the program
     dataset/samples     the few images that the tests use. The datasets that are downloaded go to dataset too
     models              the cascades made by the training
@@ -41,12 +42,19 @@ In Python:
     match = facerec.FaceRecognizer.load("my.npz").identify(facerec.prepare_face(grey, boxes[0]))
     print(match.name, match.distance)                               # the name is None for a stranger
 
+Or, from the photos to the names:
+
+    import faces
+    recognizer, counts, skipped = faces.enroll("people")            # one folder for each person
+    for box, match in faces.identify(recognizer, "photo.jpg"): print(match.name, box)
+
 To run the tests without installing (they need `numpy` and `pillow`):
 
     make -C libs/facetrain          # and facedetect, that it needs
     export PYTHONPATH=$PWD/libs/facedetect:$PWD/libs/facetrain:$PWD/libs/facerec:$PWD/apps/faces:$PWD/apps/server
     for d in libs/facedetect libs/facetrain libs/facerec apps/faces; do python3 -m unittest discover -s $d/tests; done
     python3 -m unittest discover -s apps/server/tests       # also needs fastapi, uvicorn, python-multipart and httpx
+    make -C apps/lesson-recognition test                    # also needs node, and downloads Pyodide
 
 Training the detector (apps/training)
 =====================================

@@ -1,10 +1,11 @@
 # The documentation of the recognition, a site apart from the one of the detection: mkdocs build -f mkdocs-recognition.yml
 INHERIT: mkdocs.yml       # the same look. What is here replaces what is there
 site_name: faces-rec recognition
-site_description: How to tell whose face it is with faces-rec, with the faces command or Python
+site_description: How to tell whose face it is with faces-rec, with the faces command, Python or HTTP
 site_url: https://danoan.github.io/faces-rec/recognition/
 docs_dir: docs-recognition
 site_dir: site/recognition
+hooks: [apps/lesson-recognition/page_files.py]       # what the lesson needs, besides docs-recognition/lesson
 
 theme:
   palette:
@@ -19,10 +20,12 @@ theme:
 
 nav:
   - Overview: index.md
+  - "Lesson: how it knows a face": lesson/index.html
   - Getting started: getting-started.md
   - Choosing the photos: photos.md
   - The faces command: command.md
   - Python API: python-api.md
+  - HTTP API: http-api.md
   - The model file: model.md
   - How well it works: measuring.md
   - Experiments: experiments.md

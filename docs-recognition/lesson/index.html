@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How does a computer know whose face it is?</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+	<p class="back"><a href="../">faces-rec recognition documentation</a></p>
+	<h1>How does a computer know whose face it is?</h1>
+	<p class="lead">Finding a face in a photo is one problem. Telling <b>whose</b> face it is, is another. In 1991, Matthew Turk and Alex Pentland showed a way to do it
+	with very few numbers for each face: the <b>eigenfaces</b>. Here you will see how it works, step by step.</p>
+	<p>Everything you will touch runs the real program, written in Python, inside of this page. The people are drawings, and the photos you use in the last lesson never leave
+	your computer. How the faces are found is in <a id="other-lesson" href="../../detection/lesson/index.html">the other lesson</a>.</p>
+</header>
+<nav aria-label="Lessons"><ol id="steps"></ol></nav>
+<noscript><p class="problem">This lesson needs JavaScript.</p></noscript>
+<p id="loading" class="loading" role="status"><span class="spinner"></span><span id="loading-text">Getting the program ready…</span></p>
+<p id="problem" class="problem" role="alert" hidden></p>
+
+<main id="main" inert>
+
+<section id="pixels" data-title="Compare pixels">
+	<h2>First idea: compare the pixels</h2>
+	<p>For a computer, a picture is a grid of numbers: 0 is black, 255 is white. To compare two pictures, we can take away each pixel of one from the same pixel of the other, and make the
+	<b>average of the differences</b>. If it is small, the pictures are alike. Would that tell who is who?</p>
+	<div class="lab">
+		<div class="trio">
+			<figure><canvas id="p-first" width="192" height="192"></canvas><figcaption><b id="p-first-name"></b><br>a photo we have</figcaption></figure>
+			<figure><canvas id="p-same" width="192" height="192"></canvas><figcaption><b id="p-same-name"></b>, in other light<br>difference: <output id="p-same-value"></output></figcaption></figure>
+			<figure><canvas id="p-other" width="192" height="192"></canvas><figcaption><b id="p-other-name"></b>, somebody else<br>difference: <output id="p-other-value"></output></figcaption></figure>
+		</div>
+		<p class="score" id="p-score" aria-live="polite"></p>
+		<div class="sliders">
+			<label>How much light, in the photo of the middle<input type="range" id="p-power" min="0.35" max="1.4" step="0.05" value="0.45"></label>
+			<label>Where the light comes from<input type="range" id="p-side" min="-0.9" max="0.9" step="0.1" value="0"><span class="ends"><span>left</span><span>right</span></span></label>
+		</div>
+		<label class="check"><input type="checkbox" id="p-even"> Even out the light, as the program does</label>
+		<div class="row"><button id="p-people">Other people</button></div>
+	</div>
+	<p>The same person in the dark can look more different than somebody else! So, before anything, the program <b>prepares</b> each face: it makes it 32 × 32 pixels, and spreads its greys from
+	black to white, always in the same way. Tick the box, and move the first slider: the amount of light almost stops to matter.</p>
+	<details class="question"><summary>Does it also work when the light comes from one side?</summary>
+	<p>Try the second slider. No: one half of the face is still dark, and the difference is large. It is not the pixels that we have to compare, but something better. Keep this light from one side in mind, because
+	we will meet it again.</p></details>
+	<div class="code" data-code="pixels"><p>This prepares a face. <code>equalize</code> is what spreads the greys.</p></div>
+</section>
+
+<section id="average" data-title="The average">
+	<h2>What do all faces have in common?</h2>
+	<p>We have photos of 12 people, 5 of each: 60 faces. Put them one on top of the other, and take the <b>average</b> of each pixel. What only one person has fades away. What stays is what all the
+	faces have.</p>
+	<div class="lab two small-first">
+		<div>
+			<canvas id="a-average" class="pixels still" width="320" height="320"></canvas>
+			<p class="readout" id="a-readout"></p>
+		</div>
+		<div class="controls">
+			<label>How many faces<input type="range" id="a-count" min="1" max="60" value="1"></label>
+			<p class="hint">Move it slowly from 1 to 60. When do you stop recognising anybody?</p>
+			<div class="tiles faces" id="a-faces"></div>
+		</div>
+	</div>
+	<h3>And what makes each one different?</h3>
+	<p>If we take the average away from a face, only what is <b>special</b> in it is left. Here, the middle grey means “like the average”, light means “lighter than the average”, and dark means “darker”.</p>
+	<div class="lab sum-of-faces">
+		<figure><canvas id="a-face" width="160" height="160"></canvas><figcaption id="a-face-name"></figcaption></figure><span>−</span>
+		<figure><canvas id="a-all" width="160" height="160"></canvas><figcaption>the average</figcaption></figure><span>=</span>
+		<figure><canvas id="a-special" width="160" height="160"></canvas><figcaption>what is special</figcaption></figure>
+	</div>
+	<div class="row"><button id="a-next">Another face</button></div>
+	<div class="code" data-code="average"><p>In the program, each face is a column of a big table, with one row for each pixel. So the average of each row is the average face.</p></div>
+</section>
+
+<section id="direction" data-title="One direction">
+	<h2>Two numbers that are almost one</h2>
+	<p>Do we need all the 1024 pixels? Look at only two of them: one on the left cheek, and one on the right cheek. Each face becomes <b>a point</b>: how light the left cheek is tells where it goes from left to right, and the
+	right cheek tells how high it is.</p>
+	<div class="lab wide">
+		<div class="plot"><svg id="d-plot" role="img" aria-label="The 60 faces as points, and a line that you can turn"></svg></div>
+		<div class="controls">
+			<div class="best"><canvas id="d-face" width="96" height="96"></canvas><p id="d-readout">Point at a face.</p></div>
+			<label>Turn the line<input type="range" id="d-angle" min="0" max="179" value="20"></label>
+			<p class="score" id="d-score" aria-live="polite"></p>
+			<div class="meter"><span id="d-meter"></span></div>
+			<div class="row"><button class="main" id="d-best">Ask the program</button></div>
+			<p class="hint" id="d-note"></p>
+		</div>
+	</div>
+	<p>The points are not spread everywhere: when one cheek is light, the other is usually dark, because the light came from one side. So, instead of two numbers, <b>one</b> is almost enough: where the face is <b>along the line</b>. Each point falls
+	on the line by the shortest way, and what we lose is only that short way.</p>
+	<p>The best line is the one where the faces are <b>most spread</b>. There, it is easiest to tell one from another.</p>
+	<details class="question"><summary>What if the line is turned to the worst place?</summary>
+	<p>Turn it until the bar is the smallest. Now the faces fall almost all in the same place: that number is almost the same for everybody, so it tells nearly nothing. We can throw it away.</p></details>
+	<div class="code" data-code="direction"><p>For the program, 1024 pixels are not harder than two. It finds the best direction, then the best one among those that cross it at a right angle, and so on. In mathematics these directions are called <i>eigenvectors</i>, and
+	each one has an <i>eigenvalue</i>, that tells how spread the faces are along it.</p></div>
+</section>
+
+<section id="eigenfaces" data-title="Eigenfaces">
+	<h2>The directions are faces too</h2>
+	<p>With two pixels, a direction has two numbers. With 1024 pixels, a direction has 1024 numbers, and we can <b>draw it as a picture</b>. These are the <b>eigenfaces</b>: the ways in which the 60 faces differ the most, the most important first.
+	Below each one is its share of all the differences between the faces.</p>
+	<div class="lab">
+		<div class="tiles gallery" id="e-gallery"></div>
+	</div>
+	<details class="question"><summary>What is the first one?</summary>
+	<p>One half is light, and the other is dark: it is the light that comes from one side! It is what changes the most between these photos, and it says nothing about who the person is. The program has found it by itself. Nobody told it what light is.</p></details>
+	<h3>Mix a face</h3>
+	<p>Any face is the average, plus <b>some amount of each eigenface</b>. Move the sliders and make one. Zero is the average, and most faces are between −2 and 2.</p>
+	<div class="lab two small-first">
+		<div>
+			<canvas id="e-face" class="pixels still" width="320" height="320"></canvas>
+			<div class="row"><button id="e-random">By chance</button><button id="e-zero">All to zero</button></div>
+		</div>
+		<div class="controls mixer" id="e-sliders"></div>
+	</div>
+	<div class="code" data-code="eigenfaces"><p>The recogniser keeps the directions already divided by how spread the faces are along each one. Here it is undone, to draw them.</p></div>
+</section>
+
+<section id="rebuild" data-title="Few numbers">
+	<h2>A face in 27 numbers</h2>
+	<p>So a face can be told as a <b>recipe</b>: the average, so much of the first eigenface, so much of the second… The recipe is much shorter than the 1024 pixels. How much of the face does it keep?</p>
+	<div class="lab">
+		<div class="trio two-only">
+			<figure><canvas id="b-face" width="256" height="256"></canvas><figcaption id="b-name"></figcaption></figure>
+			<figure><canvas id="b-made" width="256" height="256"></canvas><figcaption id="b-made-name"></figcaption></figure>
+		</div>
+		<label>How many eigenfaces<input type="range" id="b-count" min="0" max="27" value="0"></label>
+		<p class="score" id="b-score" aria-live="polite"></p>
+		<div class="row"><button id="b-known">Somebody it knows</button><button id="b-stranger">A stranger</button><button id="b-thing">Not a face</button></div>
+	</div>
+	<p>These are new photos, that the program had not seen. Somebody of the 12 usually comes out well. A stranger often comes out <b>with something of the others</b>, such as the shadow of glasses or of a moustache, because the eigenfaces only know the ways in which the 12 people differ. And a thing that is not a face
+	comes out as… a face!</p>
+	<details class="question"><summary>Why 27, and not all of them?</summary>
+	<p>The last eigenfaces are only small details of one photo or another, such as the noise. They don't help to tell people apart. So the program uses about three quarters of what it could, and at most 80.</p></details>
+	<div class="code" data-code="rebuild"><p>The recipe is <code>E.dot(…)</code>: how much the face has of each eigenface. The rest puts it together again.</p></div>
+</section>
+
+<section id="compare" data-title="Who is it?">
+	<h2>Who is it?</h2>
+	<p>Now comparing is easy. A new photo becomes 27 numbers, and we look for <b>the photo that we have whose numbers are the closest</b>. The name of that photo is the answer.</p>
+	<div class="lab wide">
+		<div>
+			<div class="trio two-only">
+				<figure><canvas id="c-face" width="192" height="192"></canvas><figcaption id="c-name"></figcaption></figure>
+				<figure><canvas id="c-closest" width="192" height="192"></canvas><figcaption id="c-closest-name"></figcaption></figure>
+			</div>
+			<p class="score" id="c-score" aria-live="polite"></p>
+			<div class="row"><button class="main" id="c-new">Another new photo</button></div>
+		</div>
+		<div>
+			<h4>Distance to the closest photo of each one</h4>
+			<div class="bars" id="c-ranking"></div>
+			<p class="hint">0 is the same photo. A shorter bar is somebody more alike.</p>
+		</div>
+	</div>
+	<h4>The 27 numbers: <span class="key one"></span>the new photo, <span class="key other"></span>the closest one</h4>
+	<div class="plot"><svg id="c-numbers" role="img" aria-label="The 27 numbers of the new photo and of the closest one"></svg></div>
+	<h3>The light, again</h3>
+	<p>There is one more trick. The first eigenfaces are mostly the light, and they are also the largest. If we did nothing, the light would decide who is who. So the program makes <b>every eigenface count the same</b>. Does it help? We can count
+	in how many new photos the closest one is of the right person:</p>
+	<table class="compare" id="c-ways"><thead><tr><th>What is compared</th><th>These drawings</th><th>Photos of 30 real people</th></tr></thead><tbody>
+		<tr><th>The 1024 pixels</th><td id="c-pixels"></td><td>72%</td></tr>
+		<tr><th>The eigenfaces, as they come</th><td id="c-plain"></td><td>71%</td></tr>
+		<tr><th>The eigenfaces, all counting the same</th><td id="c-program"></td><td><b>78%</b></td></tr>
+	</tbody></table>
+	<p>With the drawings the trick makes no difference, but with real people it does. The eigenfaces are not magic either: comparing the pixels, <i>once they are prepared</i>, is almost as good. What we win is doing it with a few numbers instead of 1024. With the
+	computers of 1991, that mattered a lot.</p>
+	<p class="hint">The real people are in the photos of AT&amp;T, a well known set to test programs like this one. We measured it 20 times, with 5 photos of each person.</p>
+	<div class="code" data-code="compare"><p>Dividing by the square root of the eigenvalue is what makes them all count the same. Then only the direction matters, so the distance goes from 0 to 2.</p></div>
+</section>
+
+<section id="strangers" data-title="Strangers">
+	<h2>And if it is nobody we know?</h2>
+	<p>Somebody is always the closest, <b>even to a stranger</b>. So we need a limit: if the distance is larger than it, the answer is “I don't know”. Here are 60 new photos of the 12 people, and 40 photos of 8 strangers. Drag the line: <b>on its left
+	the program says a name, and on its right it says “unknown”</b>.</p>
+	<div class="lab">
+		<div class="plot"><svg id="s-plot" role="img" aria-label="The new photos, by their distance to the closest photo, with a line that you can drag"></svg></div>
+		<label class="hidden-label">The line<input type="range" id="s-line" min="0.3" max="1.3" step="0.005" value="0.6"></label>
+		<p class="score" id="s-score" aria-live="polite"></p>
+		<div class="row"><button class="main" id="s-best">Best line for these photos</button><button id="s-program">The line that the program chose</button></div>
+		<p class="hint" id="s-note">A red border is a mistake: somebody known who gets no name, or anybody who gets a wrong one.</p>
+	</div>
+	<details class="question"><summary>Can you find a line without mistakes?</summary>
+	<p>There is none. More to the right, more people are named, and more strangers are let in. More to the left, no stranger passes, and the program knows nobody. What is worse depends on what it is for. To sort the photos of a holiday, a wrong name is only funny. To open a door,
+	it is serious.</p></details>
+	<p>And the program can't use these 100 photos to choose, because they are the new ones! It <b>hides</b> some of the 60 photos that it has, pretends that they are new, and that some of the people are strangers. Then it chooses the best line for them.</p>
+	<div class="code" data-code="strangers"><p>It tries a line between each two distances, and keeps the one with the best score.</p></div>
+</section>
+
+<section id="yours" data-title="Real photos">
+	<h2>Now, with real people</h2>
+	<p>Open a photo, or use the camera. The detector of the other lesson finds the face. Write who it is, and teach it to the program. It needs <b>at least two people</b>, with some photos of each: five or more, with different light and expressions, is much better.</p>
+	<p class="hint">Ask people before you use their photos. Nothing is sent anywhere, and everything is forgotten when you close the page.</p>
+	<div class="lab wide">
+		<div>
+			<canvas id="y-canvas" width="640" height="400"></canvas>
+			<p class="score" id="y-score" aria-live="polite">Open a photo, or use the camera.</p>
+			<div class="row"><label class="button">Open a photo<input type="file" id="y-file" accept="image/*"></label><button id="y-camera">Use the camera</button></div>
+		</div>
+		<div class="controls">
+			<label for="y-name">Who is it?</label>
+			<input type="text" id="y-name" maxlength="30" autocomplete="off" placeholder="Name">
+			<div class="row"><button class="main" id="y-teach" disabled>Teach this face</button><label class="button">Teach many photos<input type="file" id="y-many" accept="image/*" multiple></label></div>
+			<p class="hint" id="y-note" aria-live="polite"></p>
+			<div id="y-people"></div>
+		</div>
+	</div>
+	<div id="y-inside" hidden>
+		<h3>Your eigenfaces</h3>
+		<p>The average of the faces that you gave, and the ways in which they differ the most:</p>
+		<div class="tiles gallery" id="y-eigenfaces"></div>
+		<p class="hint" id="y-expected"></p>
+	</div>
+	<h3>How good is it?</h3>
+	<p>With posed photos, on a plain background, this program names about 6 in 10 of the people it knows. With any photos, only about 1 in 10: most of the time it says “unknown”. Turning the head, for example, changes every pixel, and an eigenface knows nothing about heads.</p>
+	<p>The programs of today, such as the ones in phones, also turn a face into a list of numbers, and compare the distances. The idea is the same. What changed is that a <b>neural network</b> learns, from millions of photos, which numbers to use.</p>
+	<details class="question"><summary>Should we use it everywhere, then?</summary>
+	<p>Think of what you saw. There is no line without mistakes. A program only knows well the kinds of faces that it learned from, so it can work worse for some groups of people than for others. And a face can't be changed like a password. That is why many people ask who can use these
+	programs, with whose permission, and for what. What do you think?</p></details>
+	<div class="code" data-code="yours"><p>This is what joins the two parts, in the <code>faces</code> command: find the faces, prepare each one, and ask who it is.</p></div>
+</section>
+
+</main>
+<footer class="top foot"><p>The Python of this page is <a href="https://pyodide.org">Pyodide</a> (its license is the <a href="https://github.com/pyodide/pyodide/blob/main/LICENSE">MPL 2.0</a>), with NumPy and Pillow. The code of the lesson is
+<a href="https://github.com/danoan/faces-rec/tree/master/apps/lesson-recognition">on GitHub</a>.</p></footer>
+
+<script src="pyodide/pyodide.js"></script>
+<script src="detector.js"></script>
+<script src="program.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
