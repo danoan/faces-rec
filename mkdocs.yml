@@ -35,6 +35,7 @@ validation:
 
 nav:
   - Overview: index.md
+  - "Lesson: how it finds a face": lesson/index.html
   - Getting started: getting-started.md
   - Preparing the images: images.md
   - The programs: programs.md

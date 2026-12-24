@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How does a computer find a face?</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+	<p class="back"><a href="../">faces-rec documentation</a></p>
+	<h1>How does a computer find a face?</h1>
+	<p class="lead">In 2001, Paul Viola and Michael Jones found a way to do it that was fast enough for the small computers of the time. It ended up in
+	millions of digital cameras: it is what drew the little square around each face. Here you will build one, step by step.</p>
+	<p>Everything you will touch runs the real program, written in C++, inside of this page. The photos you use never leave your computer.</p>
+</header>
+<nav aria-label="Lessons"><ol id="steps"></ol></nav>
+<noscript><p class="problem">This lesson needs JavaScript.</p></noscript>
+<p id="problem" class="problem" hidden></p>
+
+<main id="main">
+
+<section id="pixels" data-title="A photo is numbers">
+	<h2>A photo is only numbers</h2>
+	<p>You see a face. The computer sees a grid of little squares, the <b>pixels</b>, and in each one a number that tells how bright it is:
+	<b>0 is black, 255 is white</b>, and the greys are in between. This one has 24 rows of 24 pixels.</p>
+	<div class="lab two">
+		<div>
+			<canvas id="p-canvas" class="pixels" width="480" height="480" tabindex="0" aria-label="A picture of 24 by 24 pixels. Use the arrows to choose a pixel, and Enter to paint it"></canvas>
+			<p class="readout" id="p-readout" aria-live="polite">Point at a pixel.</p>
+		</div>
+		<div class="controls">
+			<div class="row"><button id="p-face">Another face</button><button id="p-other">Not a face</button><label class="button">Your photo<input type="file" id="p-file" accept="image/*"></label></div>
+			<label class="check"><input type="checkbox" id="p-numbers"> Show the numbers</label>
+			<label>Paint with <output id="p-ink-value">0</output><input type="range" id="p-ink" min="0" max="255" value="0"></label>
+			<p class="hint">Press on the picture to paint. How many pixels can you change before it stops looking like a face to you?</p>
+		</div>
+	</div>
+	<details class="question"><summary>Could we write “if pixel 200 is 62, it is a face”?</summary>
+	<p>No. With a little more light, every number changes. If the person moves half a step, they all move. We need something that stays the same when
+	the light changes and people are different. Tick <i>Show the numbers</i>, ask for a few other faces, and look for it: what is always darker than what?</p></details>
+	<div class="code" data-code="pixels"><p>This is all that a picture is, for the program: a width, a height, and a list of numbers, one row after the other.</p></div>
+</section>
+
+<section id="patterns" data-title="Light and dark">
+	<h2>Look for light and dark</h2>
+	<p>People are very different, but on almost every face <b>the eyes are darker than the cheeks</b>, and the nose is lighter than its sides. So we compare
+	regions instead of looking at single pixels. Put a <b>pattern</b> on the picture: the program takes the average of the pixels under the black part, and takes away the average under
+	the white part.</p>
+	<div class="lab two">
+		<div>
+			<canvas id="f-canvas" class="pixels" width="480" height="480" tabindex="0" aria-label="The picture with the pattern on it. Arrows move it, and Shift with the arrows changes its size"></canvas>
+			<p class="hint">Drag the pattern to move it. Drag its yellow corner to change its size.</p>
+		</div>
+		<div class="controls">
+			<div class="chips" id="f-types" role="group" aria-label="Pattern"></div>
+			<table class="sum"><tbody>
+				<tr><th><span class="block black"></span>Average under black</th><td id="f-black"></td></tr>
+				<tr><th><span class="block white"></span>Average under white</th><td id="f-white"></td></tr>
+				<tr><th>Black − white</th><td id="f-difference"></td></tr>
+				<tr><th>Contrast of the picture</th><td id="f-contrast"></td></tr>
+				<tr class="total"><th>Value = difference ÷ contrast</th><td id="f-value"></td></tr>
+			</tbody></table>
+			<label>Light of the room<input type="range" id="f-light" min="30" max="140" value="100"></label>
+			<p class="hint" id="f-light-note">Change the light: the averages change, and the value hardly does. That is why we divide by the contrast.</p>
+			<div class="row"><button id="f-face">Another face</button><button id="f-other">Not a face</button></div>
+		</div>
+	</div>
+	<h3>The same pattern on other pictures</h3>
+	<p>A good pattern gives <b>similar values on all faces</b>, and different ones on the rest. Try <button class="link" id="f-try-eyes">eyes and cheeks</button>, then find a better one.</p>
+	<div class="strip"><h4>Faces</h4><div class="tiles" id="f-faces"></div></div>
+	<div class="strip"><h4>Not faces</h4><div class="tiles" id="f-others"></div></div>
+	<div class="code" data-code="patterns"><p>The first function averages the blocks of one colour. The second one takes the white from the black, and divides by <code>sigma</code>, the contrast.</p></div>
+</section>
+
+<section id="sums" data-title="A fast sum">
+	<h2>A trick to add very fast</h2>
+	<p>One photo has hundreds of thousands of places where a face could be, and each needs many averages. Adding pixels one by one would take forever. So the program first makes
+	<b>a second table</b>, where each number is <b>the sum of everything above it and to its left</b>. With it, the sum of any rectangle takes 4 numbers.</p>
+	<div class="lab grids">
+		<div><h4>The pixels</h4><div class="grid" id="s-pixels"></div><p class="hint">Drag to choose a rectangle.</p></div>
+		<div><h4>The table of the sums</h4><div class="grid" id="s-table"></div><p class="hint">Only the marked corners are used.</p></div>
+	</div>
+	<div class="sums">
+		<p><b>One by one</b> <span id="s-slow"></span></p>
+		<p><b>With the table</b> <span id="s-fast"></span></p>
+		<p class="hint">Everything up to <i>D</i>, minus what is above, minus what is to the left. The part above <i>and</i> to the left was taken away twice, so it is added back once.</p>
+	</div>
+	<div class="row"><button id="s-new">Other numbers</button><button id="s-race" class="main">Race: a rectangle of 200 × 200 pixels</button></div>
+	<p id="s-result" class="result" aria-live="polite"></p>
+	<details class="question"><summary>And if the rectangle is ten times larger?</summary><p>Adding one by one takes a hundred times longer. With the table it takes the same: always 4 numbers. That is why
+	the program can look for big faces as fast as for small ones.</p></details>
+	<div class="code" data-code="sums"><p>The first function makes the table, passing only once over the photo. The second one is the whole trick.</p></div>
+</section>
+
+<section id="rule" data-title="One simple rule">
+	<h2>One simple rule</h2>
+	<p>Now let us decide. A <b>rule</b> is a pattern and a line: on one side of the line the answer is “face”, on the other “not a face”. Here are 40 faces and
+	40 other things, each one at the value that the pattern gives it. <b>Move the line, and make as few mistakes as you can.</b></p>
+	<div class="chips" id="r-features" role="group" aria-label="Pattern"></div>
+	<div class="lab plot">
+		<svg id="r-plot" role="img" aria-label="Values of the pattern on 40 faces and 40 other pictures"></svg>
+		<label>The line<input type="range" id="r-line" step="0.01"></label>
+		<div class="row"><button id="r-flip">Swap the sides</button><button id="r-best">Show the best line</button><button id="r-all" class="main">Let the computer try every pattern</button></div>
+		<p class="score" id="r-score" aria-live="polite"></p>
+		<p id="r-note" class="result" aria-live="polite"></p>
+	</div>
+	<p>This is what “learning” means here. Nobody tells the computer where the eyes are. It tries every pattern, in every place, with every line, and keeps the one with fewest mistakes on the examples.</p>
+	<details class="question"><summary>Why does it still make mistakes?</summary><p>Because the world is not that simple. A house has two dark windows over a light wall, just like two eyes over the cheeks. One rule cannot tell them apart. But several can.</p></details>
+	<div class="code" data-code="rule"><p>The first function is the rule. The second one finds the best line of a pattern: it goes through the pictures in order of value, and counts the mistakes if the line were there.</p></div>
+</section>
+
+<section id="learning" data-title="Learning from mistakes">
+	<h2>Learning from mistakes</h2>
+	<p>One rule is weak, so we make a <b>team</b>. After each rule, <b>the pictures it got wrong become more important</b>: they grow. The next rule is the best one <i>for the pictures as they are now</i>,
+	so it cares about what the others missed. Then all the rules vote, and those that were wrong less have more votes. This is called <i>AdaBoost</i>.</p>
+	<div class="row"><button id="l-next" class="main">Add a rule</button><button id="l-again">Start again</button></div>
+	<p class="score" id="l-score" aria-live="polite"></p>
+	<div class="lab">
+		<div class="strip"><h4>Faces</h4><div class="tiles grow" id="l-faces"></div></div>
+		<div class="strip"><h4>Not faces</h4><div class="tiles grow" id="l-others"></div></div>
+		<p class="hint"><span class="mark">✗</span> the team is wrong about this one. Press a picture to see how the team votes on it.</p>
+		<p id="l-votes" class="result" aria-live="polite"></p>
+	</div>
+	<div class="two">
+		<div><h3>Mistakes of the team</h3><svg id="l-chart" role="img" aria-label="Mistakes after each rule"></svg></div>
+		<div><h3>The team</h3><div id="l-team" class="team"></div></div>
+	</div>
+	<details class="question"><summary>With no mistakes left, is it perfect?</summary><p>Only on these 80 pictures. It could have learnt them by heart. That is why the real training keeps other pictures apart, that the rules never learn from,
+	and tests the team with them. It is the difference between knowing the answers of last year’s exam and knowing the subject.</p></details>
+	<div class="code" data-code="learning"><p>The first function is what the button does: it tries every pattern and adds the best rule to the team. The second one makes the pictures that were right less important, and so the wrong ones grow.</p></div>
+</section>
+
+<section id="cascade" data-title="Give up early">
+	<h2>Give up early</h2>
+	<p>To find faces in a photo, we look through a square <b>window</b>, everywhere and in every size. Almost all of the windows show a wall or the sky, and it would be a waste to ask a big team about each one.
+	So there are many teams, in a row: the first are tiny and fast. <b>At the first “no”, the window is thrown away.</b> Only what looks like a face gets to the last ones. This is the <i>cascade</i>.</p>
+	<div class="lab wide">
+		<div>
+			<canvas id="c-canvas" width="640" height="480" tabindex="0" aria-label="A drawn picture with faces and other things. The arrows move the window"></canvas>
+			<label>Size of the window<input type="range" id="c-size" min="24" max="100" value="56"></label>
+			<div class="row"><button id="c-scan" class="main">Look everywhere</button><button id="c-help">Put it on a face</button><button id="c-picture">Another picture</button></div>
+			<p class="hint">Drag the window over a wall, a clock, a face. It is demanding: the face has to fill the window, from the hair to the chin.</p>
+		</div>
+		<div><p id="c-verdict" class="score" aria-live="polite"></p><ol id="c-stages" class="stages"></ol></div>
+	</div>
+	<div id="c-result" hidden>
+		<h3 id="c-title"></h3>
+		<div id="c-bars" class="bars"></div>
+		<p id="c-note"></p>
+	</div>
+	<h3>Train your own</h3>
+	<p>The cascade above learnt from 250 drawn faces and thousands of pieces of drawn pictures. Train another one, with other drawings. Each new team learns only from <b>the pictures that fooled the teams before it</b>. It can take half a minute.</p>
+	<div class="row"><button id="c-train">Train a cascade</button><span id="c-training" class="result" aria-live="polite"></span></div>
+	<div class="code" data-code="cascade"><p>The first function counts the votes of a team. The second one is the cascade: look at the <code>return false</code>, that gives up at the first “no”.</p></div>
+</section>
+
+<section id="detector" data-title="Try it">
+	<h2>Now with real photos</h2>
+	<p>This is the detector of the project. It is the same program, but it learnt from thousands of photos of real people and of places, instead of drawings. Choose a photo or use your camera.
+	<b>Nothing is sent anywhere</b>: you can turn off the internet and it still works.</p>
+	<div class="row"><label class="button main">Choose a photo<input type="file" id="d-file" accept="image/*"></label><button id="d-camera">Use the camera</button></div>
+	<div class="lab">
+		<canvas id="d-canvas" width="640" height="480"></canvas>
+		<p class="score" id="d-score" aria-live="polite"></p>
+		<label>Smallest face to look for: <output id="d-size-value"></output><input type="range" id="d-size" min="24" max="200" value="40"></label>
+		<label class="check"><input type="checkbox" id="d-all"> Show every window where it saw a face</label>
+	</div>
+	<h3>Try to fool it</h3>
+	<ul>
+		<li>Turn your head to the side, slowly. When does it lose you? It only learnt from people who look at the camera.</li>
+		<li>Tilt your head. Cover one eye. Then the mouth. What does it need most?</li>
+		<li>Put a light behind you, and then on one side.</li>
+		<li>Draw a face on paper. What is the simplest drawing that works?</li>
+	</ul>
+	<details class="question"><summary>It does not find me, or it finds somebody else better. Why?</summary><p>It only knows what was in its examples: photos of famous people from the news, collected in the 2000s. Most of them are men, most have light skin, and few are very young or very old.
+	On people who are less like them it can be worse. The fault is not in the face, it is in the examples. Programs that decide things about people have this same problem, and it is worth asking: <i>who was in the photos it learnt from?</i></p></details>
+	<div class="code" data-code="detector"><p>The first function puts the window in every place, in every size. The second one joins the windows around the same face in one.</p></div>
+	<h3>Go on</h3>
+	<p>Phones now find faces with neural networks, which learn the patterns too instead of choosing them from a list, and also find faces that are turned. But much of what you saw is still there: examples,
+	mistakes that teach, and tests with pictures never seen before.</p>
+	<p>To train your own detector with real photos, see the <a href="../">documentation</a>.</p>
+</section>
+
+</main>
+<script src="code.js"></script>
+<script src="lesson.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

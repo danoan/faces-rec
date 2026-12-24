@@ -205,3 +205,27 @@ pip install -r docs/requirements.txt
 mkdocs serve          # http://127.0.0.1:8000, updated as you write
 mkdocs build          # the site, in the folder site. Stops if a link is broken
 ```
+
+## The lesson
+
+[How does a computer find a face?](lesson/index.html) is a page for high-school students. It runs this same C++ code, compiled
+to WebAssembly, so nothing is installed and the photos stay in the computer of the student. It also opens with a double click
+on `docs/lesson/index.html`, without a server.
+
+| File | What it has |
+|---|---|
+| `docs/lesson/index.html`, `style.css`, `app.js` | the texts, the drawings and the buttons. Edit them directly |
+| `docs/lesson/lesson.js` | the C++ code and two cascades. Made by `make page` |
+| `docs/lesson/code.js` | the pieces of C++ that the page shows, taken from the libraries. Made by `make page` |
+| `apps/lesson/cpp/lesson.h` | what the page can ask the C++ code |
+| `apps/lesson/cpp/drawings.cpp` | draws the faces and the other things. No photo of anybody is used |
+
+```bash
+cd apps/lesson
+make -j2 test       # needs python3 with numpy, and node
+make page           # after a change in the C++ code. Needs Emscripten
+```
+
+The tests compare the answers of `lesson.js` with the ones of the code compiled for your computer, and fail if `code.js` is
+not up to date. To install [Emscripten](https://emscripten.org/docs/getting_started/downloads.html), follow its page, and
+then `source emsdk_env.sh` in the terminal where you run `make page`.

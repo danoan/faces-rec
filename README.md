@@ -24,6 +24,7 @@ on the photos. Measured with `apps/faces/evaluate.py`, with 5 photos of each per
     apps/faces          the program above, which only uses facedetect and facerec
     apps/training       the programs that train and measure the detector
     apps/server         a service to train and detect through HTTP
+    apps/lesson         the code of docs/lesson, a page that teaches how it works, for high-school students
     experiments         recognition experiments with eigenfaces, apart from the program
     dataset/samples     the few images that the tests use. The datasets that are downloaded go to dataset too
     models              the cascades made by the training
