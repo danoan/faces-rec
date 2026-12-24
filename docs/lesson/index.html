@@ -111,21 +111,80 @@
 	<div class="code" data-code="rule"><p>The first function is the rule. The second one finds the best line of a pattern: it goes through the pictures in order of value, and counts the mistakes if the line were there.</p></div>
 </section>
 
-<section id="learning" data-title="Learning from mistakes">
+<section id="every" data-title="Every pattern">
+	<h2>What does “every pattern” mean?</h2>
+	<p>Nobody draws the patterns one by one. People invented only <b>five shapes</b>. The computer puts each one in every <b>place</b> of the window, then makes it a little bigger
+	and starts again, until it doesn’t fit any more. The result is a long <b>list</b>, and it is made before looking at any picture.</p>
+
+	<h3>1. While learning, the window stays and the pattern moves</h3>
+	<p>The window is always a picture of 24 × 24 pixels. Here are the 4,225 patterns of the list, in the order that the program tries them. For each one it finds the best line, and counts the mistakes on the 80 pictures.</p>
+	<div class="row"><button id="e-play">Go one by one</button><button id="e-all" class="main">Try the whole list</button></div>
+	<label><span class="score" id="e-score"></span><input type="range" id="e-at" min="0" value="0"></label>
+	<p id="e-note" class="result" aria-live="polite"></p>
+	<div class="lab two">
+		<div>
+			<canvas id="e-canvas" class="pixels" width="480" height="480" tabindex="0" aria-label="A face with a pattern of the list on it. The arrows move the pattern"></canvas>
+			<p class="hint">Drag the pattern. It jumps, because it moves 4 pixels at a time.</p>
+		</div>
+		<div class="controls">
+			<div><h4>Shape</h4><div class="chips" id="e-types" role="group" aria-label="Shape"></div></div>
+			<label>Size: <output id="e-size-value"></output><input type="range" id="e-size" min="0" value="0"></label>
+			<div><h4>Mistakes in each place, with this shape and size</h4><div id="e-map" class="map"></div></div>
+			<div class="best"><div id="e-best"></div><p id="e-best-text"></p></div>
+		</div>
+	</div>
+
+	<h3>2. On a photo, the pattern stays and the window moves</h3>
+	<p>Now the learning is over, and the rule has been chosen. Its pattern never changes place again <b>inside the window</b>. What moves is the window: it goes everywhere in the photo, and comes back
+	bigger. The pattern grows with it, because a face that is closer has bigger eyes.</p>
+	<div class="lab wide">
+		<div>
+			<canvas id="w-canvas" width="640" height="480" tabindex="0" aria-label="A drawn picture with a window and the pattern inside it. The arrows move the window"></canvas>
+			<label>Size of the window: <output id="w-size-value"></output><input type="range" id="w-size" min="0" value="0"></label>
+			<div class="row"><button id="w-play" class="main">Move the window</button><button id="w-pattern">Use the pattern of part 1</button></div>
+			<p class="hint">Drag the window over the picture.</p>
+		</div>
+		<div><h4>What the window sees, always as 24 × 24 pixels</h4><canvas id="w-inside" class="inside" width="240" height="240" role="img" aria-label="The inside of the window, with the pattern"></canvas>
+			<p id="w-says" class="score"></p><p id="w-count" class="hint"></p></div>
+	</div>
+	<table class="compare">
+		<thead><tr><th></th><th>While learning</th><th>On a photo</th></tr></thead>
+		<tbody>
+			<tr><th>The window</th><td>stays: it is the whole picture</td><td>goes everywhere, in many sizes</td></tr>
+			<tr><th>The pattern</th><td>tries every place and size in the window</td><td>keeps its place, and grows with the window</td></tr>
+			<tr><th>What for</th><td>to <b>choose</b> the rules</td><td>to <b>use</b> them</td></tr>
+		</tbody>
+	</table>
+	<details class="question"><summary>Before, it tried only 896 patterns. Why?</summary><p>That was a part of this list: two of the shapes, and only the large sizes. With the whole list, one pattern alone makes 2 mistakes in the 80 pictures,
+	and there would be almost nothing left to learn in the next lesson. Drawings are easy. With photos of real people, one pattern is not enough.</p></details>
+	<details class="question"><summary>Is this really every pattern?</summary><p>No. Moving one pixel at a time, and starting with the smallest size, there would be 162,336. That is slow to try, and two neighbours are almost the same pattern. So this list
+	moves 4 pixels at a time. The detector of real photos, in the last lesson, was trained with 29,282 patterns: it moved 2 pixels at a time.</p></details>
+	<div class="code" data-code="every"><p>This makes the list: one line for each of the five shapes, and then all their sizes and places. <code>step</code> is how many pixels the pattern jumps.</p></div>
+</section>
+
+<section id="learning" data-title="Learning">
 	<h2>Learning from mistakes</h2>
-	<p>One rule is weak, so we make a <b>team</b>. After each rule, <b>the pictures it got wrong become more important</b>: they grow. The next rule is the best one <i>for the pictures as they are now</i>,
-	so it cares about what the others missed. Then all the rules vote, and those that were wrong less have more votes. This is called <i>AdaBoost</i>.</p>
+	<p>One rule alone makes many mistakes, so we build a <b>team</b> of rules, one at a time.</p>
+	<ol>
+		<li>At first, all the pictures are worth the same number of points.</li>
+		<li>We add the rule that wins the most points.</li>
+		<li>The pictures which <b>that rule</b> got wrong are now worth more points, and the others fewer. On the screen, <b>a bigger picture is worth more points</b>.</li>
+		<li>We go back to step 2. The next rule wins more by getting the big pictures right, so it corrects mistakes of the rule before it.</li>
+	</ol>
+	<p>In the end, all the rules vote. A rule that made fewer mistakes has a stronger vote. This is called <i>AdaBoost</i>.</p>
 	<div class="row"><button id="l-next" class="main">Add a rule</button><button id="l-again">Start again</button></div>
 	<p class="score" id="l-score" aria-live="polite"></p>
 	<div class="lab">
 		<div class="strip"><h4>Faces</h4><div class="tiles grow" id="l-faces"></div></div>
 		<div class="strip"><h4>Not faces</h4><div class="tiles grow" id="l-others"></div></div>
-		<p class="hint"><span class="mark">✗</span> the team is wrong about this one. Press a picture to see how the team votes on it.</p>
+		<p class="hint"><b>Big</b>: the latest rules got it wrong. <span class="mark">✗</span>: the whole team, voting together, gets it wrong. Press a picture to see how the team votes on it.</p>
 		<p id="l-votes" class="result" aria-live="polite"></p>
 	</div>
 	<div class="two">
 		<div><h3>Mistakes of the team</h3><svg id="l-chart" role="img" aria-label="Mistakes after each rule"></svg></div>
-		<div><h3>The team</h3><div id="l-team" class="team"></div></div>
+		<div><h3>The team</h3>
+			<p class="hint">The rules don’t all count the same. The longer the bar, the stronger the vote of that rule, because it made fewer mistakes. The team says “face” when the rules that say “face” have at least half of the total strength.</p>
+			<div id="l-team" class="team"></div></div>
 	</div>
 	<details class="question"><summary>With no mistakes left, is it perfect?</summary><p>Only on these 80 pictures. It could have learnt them by heart. That is why the real training keeps other pictures apart, that the rules never learn from,
 	and tests the team with them. It is the difference between knowing the answers of last year’s exam and knowing the subject.</p></details>
@@ -136,6 +195,9 @@
 	<h2>Give up early</h2>
 	<p>To find faces in a photo, we look through a square <b>window</b>, everywhere and in every size. Almost all of the windows show a wall or the sky, and it would be a waste to ask a big team about each one.
 	So there are many teams, in a row: the first are tiny and fast. <b>At the first “no”, the window is thrown away.</b> Only what looks like a face gets to the last ones. This is the <i>cascade</i>.</p>
+	<p><b>How is each team made?</b> Just like before: the computer tries every pattern and adds the best rule, one at a time. But now it stops as soon as the team is good enough:
+	it must keep almost all the faces, and refuse more than half of the other things. For the first team, 2 rules were enough.</p>
+	<p>A team here says “yes” easily. If it lets a wall pass, the next team can still refuse it. But a face that is thrown away is lost forever.</p>
 	<div class="lab wide">
 		<div>
 			<canvas id="c-canvas" width="640" height="480" tabindex="0" aria-label="A drawn picture with faces and other things. The arrows move the window"></canvas>
@@ -149,11 +211,17 @@
 		<h3 id="c-title"></h3>
 		<div id="c-bars" class="bars"></div>
 		<p id="c-note"></p>
+		<h3>From many windows to one</h3>
+		<p>A face is never found only once. Windows a little to the side, or a little bigger, say “yes” too. So the program puts together the windows that cover the same place, and keeps the one that
+		passed the teams most easily. If fewer than 3 windows agree, it was probably a mistake, and it is ignored.</p>
+		<div class="chips" id="g-steps" role="group" aria-label="Steps"><button>1. All the “yes” windows</button><button>2. Make groups</button><button>3. Keep the faces</button></div>
+		<p id="g-text" class="result" aria-live="polite"></p>
+		<canvas id="g-canvas" width="640" height="480" role="img" aria-label="The picture, with the windows that said yes"></canvas>
 	</div>
 	<h3>Train your own</h3>
 	<p>The cascade above learnt from 250 drawn faces and thousands of pieces of drawn pictures. Train another one, with other drawings. Each new team learns only from <b>the pictures that fooled the teams before it</b>. It can take half a minute.</p>
 	<div class="row"><button id="c-train">Train a cascade</button><span id="c-training" class="result" aria-live="polite"></span></div>
-	<div class="code" data-code="cascade"><p>The first function counts the votes of a team. The second one is the cascade: look at the <code>return false</code>, that gives up at the first “no”.</p></div>
+	<div class="code" data-code="cascade"><p>The first function counts the votes of a team. The second one is the cascade: look at the <code>return false</code>, that gives up at the first “no”. The third one joins the windows: <code>kept</code> has the best window of each group.</p></div>
 </section>
 
 <section id="detector" data-title="Try it">
@@ -178,7 +246,7 @@
 	On people who are less like them it can be worse. The fault is not in the face, it is in the examples. Programs that decide things about people have this same problem, and it is worth asking: <i>who was in the photos it learnt from?</i></p></details>
 	<div class="code" data-code="detector"><p>The first function puts the window in every place, in every size. The second one joins the windows around the same face in one.</p></div>
 	<h3>Go on</h3>
-	<p>Phones now find faces with neural networks, which learn the patterns too instead of choosing them from a list, and also find faces that are turned. But much of what you saw is still there: examples,
+	<p>Phones now find faces with neural networks, which learn the patterns too instead of choosing them from <a href="#every">a list</a>, and also find faces that are turned. But much of what you saw is still there: examples,
 	mistakes that teach, and tests with pictures never seen before.</p>
 	<p>To train your own detector with real photos, see the <a href="../">documentation</a>.</p>
 </section>

@@ -13,8 +13,10 @@ PIECES = {
 	"patterns":[(DETECT+"classifier/source/integralImage.cpp","double IntegralImage::blocksMean"),(DETECT+"classifier/source/integralImage.cpp","double IntegralImage::filter(const FeatureMask &fm, const Point& location")],
 	"sums":[(DETECT+"classifier/source/integralImage.cpp","IntegralImage::IntegralImage(const unsigned char*"),(DETECT+"classifier/source/integralImage.cpp","long IntegralImage::sum")],
 	"rule":[(DETECT+"classifier/headers/classifier.h","inline int h_function"),(TRAIN+"trainer/source/classificationTable.cpp","TableItem ClassificationTable::bestCut")],
+	"every":[(TRAIN+"features/source/facesFeatureFactory.cpp","FacesFeatureFactory::FacesFeatureFactory(")],
 	"learning":[(TRAIN+"trainer/source/trainer.cpp","bool Trainer::keepTraining"),(TRAIN+"trainer/source/classificationTable.cpp","void ClassificationTable::updateWeights")],
-	"cascade":[(DETECT+"classifier/source/classifier.cpp","double Classifier::votes"),(DETECT+"classifier/source/cascadeClassifier.cpp","bool CascadeClassifier::evaluate")],
+	"cascade":[(DETECT+"classifier/source/classifier.cpp","double Classifier::votes"),(DETECT+"classifier/source/cascadeClassifier.cpp","bool CascadeClassifier::evaluate"),
+		(DETECT+"detector/source/detector.cpp","std::vector<Detection> suppressOverlaps")],
 	"detector":[(DETECT+"detector/source/detector.cpp","std::vector<Detection> Detector::acceptedWindows"),(DETECT+"detector/source/detector.cpp","std::vector<Detection> Detector::detect")]
 }
 

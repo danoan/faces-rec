@@ -200,10 +200,11 @@ function pixelsLesson(){
 /* ---------- 2. Patterns ---------- */
 
 const EYES = {type:1,x:3,y:6,w:18,h:12};
+const SHAPES = ["Side by side","One over the other","Three side by side","Three, one over the other","Crossed"];
 
 function patternsLesson(){
 	const canvas = $("f-canvas"), CELL = canvas.width/SIDE;
-	const NAMES = ["Side by side","One over the other","Three side by side","Three, one over the other","Crossed"], SMALLEST = [[2,1],[1,2],[3,1],[1,3],[2,2]];
+	const SMALLEST = [[2,1],[1,2],[3,1],[1,3],[2,2]];
 	let f = {...EYES};
 	const faces = Array.from({length:8},(_,i) => drawFace(100+i)), others = [2,3,4,7,9,12,14,18].map(drawOther);
 
@@ -248,7 +249,7 @@ function patternsLesson(){
 		draw();
 	}
 
-	NAMES.forEach((name,type) => {
+	SHAPES.forEach((name,type) => {
 		const b = document.createElement("button");
 		b.append(patternIcon({type,x:3,y:3,w:18,h:18}));
 		b.title = name;
@@ -351,7 +352,7 @@ function sumsLesson(){
 	};
 }
 
-/* ---------- 4 and 5. The 80 examples ---------- */
+/* ---------- 4 to 6. The 80 examples ---------- */
 
 const HALF = 40;
 let examples;
@@ -487,7 +488,7 @@ function learningLesson(){
 
 		$("l-votes").textContent = "";
 		if(chosen!=null) $("l-votes").textContent = team.length ?
-			`On this one, ${percent(votes[chosen])} of the votes say “face”. With half or more, the team says it is a face. ${(votes[chosen]>=0.5)===isFace(chosen) ? "It is right." : "It is wrong."}` :
+			`On this one, the rules that say “face” have ${percent(votes[chosen])} of the total strength. The team needs at least half to say “face”, so it says “${votes[chosen]>=0.5 ? "face" : "not a face"}”. ${(votes[chosen]>=0.5)===isFace(chosen) ? "It is right." : "It is wrong."}` :
 			"There are no rules to vote yet.";
 
 		const most = Math.max(...team.map(r => r.votes));
@@ -495,7 +496,7 @@ function learningLesson(){
 			const div = document.createElement("div"), right = document.createElement("span"), bar = document.createElement("div");
 			bar.className = "bar";
 			bar.style.width = 100*r.votes/most+"%";
-			right.append(`${r.votes.toFixed(1)} votes`,bar);
+			right.append(`strength ${r.votes.toFixed(1)}`,bar);
 			div.append(String(i+1),tile(examples[0],r.f,48),right);
 			return div;
 		}));
@@ -536,7 +537,245 @@ function learningLesson(){
 	start();
 }
 
-/* ---------- 6. The cascade ---------- */
+/* ---------- 5. Every pattern ---------- */
+
+function everyLesson(){
+	const canvas = $("e-canvas"), CELL = canvas.width/SIDE;
+	const list = rows(ask("list"),5).map(feature), still = matchMedia("(prefers-reduced-motion:reduce)");
+
+	//The patterns of each size come together in the list, one for each place
+	const sizes = [], sizeOf = [];
+	list.forEach((f,i) => {
+		const last = sizes[sizes.length-1];
+		if(!last || last.type!==f.type || last.w!==f.w || last.h!==f.h) sizes.push({type:f.type,w:f.w,h:f.h,first:i,places:0});
+		sizes[sizes.length-1].places++;
+		sizeOf.push(sizes[sizes.length-1]);
+	});
+
+	//Calculated when they are needed
+	const mistakes = [], bests = [];
+	const wrong = i => mistakes[i] ??= Math.round(ask("best_cut",...asArgs(list[i]))[2]*examples.length);
+	function bestUntil(i){
+		for(let k=bests.length;k<=i;k++) bests.push(k && wrong(bests[k-1])<=wrong(k) ? bests[k-1] : k);
+		return bests[i];
+	}
+
+	let at = 0, timer = null, mapOf = null;
+
+	function draw(picture=true){
+		const f = list[at], size = sizeOf[at], best = bestUntil(at);
+		$("e-score").textContent = `Pattern ${many(at+1)} of ${many(list.length)}`;
+		$("e-at").value = at;
+		$("e-best").replaceChildren(tile(examples[0],list[best],96));
+		$("e-best-text").textContent = `The best until here: pattern ${many(best+1)}, with ${plural(wrong(best),"mistake")}`;
+		if(!picture) return;
+
+		const c = show(canvas,examples[0]);
+		drawPattern(c,f,CELL,0,0,0.6);
+		c.lineWidth = 3;
+		c.strokeStyle = css("--handle");
+		c.strokeRect(f.x*CELL,f.y*CELL,f.w*CELL,f.h*CELL);
+
+		const same = sizes.filter(s => s.type===f.type);
+		$("e-size").max = same.length-1;
+		$("e-size").value = same.indexOf(size);
+		$("e-size-value").textContent = `${f.w} × ${f.h} pixels, ${plural(size.places,"place")}`;
+		[...$("e-types").children].forEach((b,i) => b.setAttribute("aria-pressed",i===f.type));
+
+		//While it goes through the list, only the places that were already tried
+		const map = $("e-map"), columns = list.slice(size.first,size.first+size.places).filter(p => p.y===0).length;
+		if(mapOf!==size){
+			mapOf = size;
+			map.style.gridTemplateColumns = `repeat(${columns},1fr)`;
+			map.replaceChildren(...Array.from({length:size.places},() => document.createElement("button")));
+			[...map.children].forEach((b,k) => { b.tabIndex = -1; b.style.gridArea = `${list[size.first+k].y/4+1} / ${list[size.first+k].x/4+1}`; b.onclick = () => go(size.first+k); });
+		}
+		[...map.children].forEach((b,k) => {
+			const i = size.first+k, tried = !timer || i<=at;
+			b.textContent = tried ? wrong(i) : "";
+			b.style.setProperty("--strength",tried ? Math.round(70*clamp((40-wrong(i))/38,0,1))+"%" : "0%");
+			b.classList.toggle("now",i===at);
+			b.setAttribute("aria-label",tried ? `Column ${list[i].x+1}, row ${list[i].y+1}: ${plural(wrong(i),"mistake")}` : "Not tried yet");
+		});
+	}
+
+	function stop(){
+		clearTimeout(timer);
+		timer = null;
+		$("e-play").textContent = "Go one by one";
+		$("e-all").textContent = "Try the whole list";
+	}
+	function go(i){
+		stop();
+		$("e-note").textContent = "";
+		at = clamp(i,0,list.length-1);
+		draw();
+	}
+	//The most similar pattern, among those of a size
+	const near = (size,x,y) => {
+		let best = size.first;
+		const far = i => Math.hypot(list[i].x-x,list[i].y-y);
+		for(let i=size.first;i<size.first+size.places;i++) if(far(i)<far(best)) best = i;
+		return best;
+	};
+
+	$("e-play").onclick = () => {
+		if(timer) return go(at);
+		if(at===list.length-1) at = -1;
+		$("e-note").textContent = "First every place, then a taller one, later a wider one, and in the end the next shape.";
+		$("e-play").textContent = "Stop";
+		const next = () => {
+			timer = setTimeout(next,450);
+			at++;
+			if(at===list.length-1) stop();
+			draw();
+		};
+		next();
+	};
+	$("e-all").onclick = () => {
+		if(timer) return go(at);
+		const start = performance.now(), TIME = still.matches ? 1 : 9000;
+		let shown = 0;
+		$("e-note").textContent = "";
+		$("e-all").textContent = "Stop";
+		const next = () => {
+			const now = performance.now(), part = Math.min(1,(now-start)/TIME);
+			at = Math.floor((list.length-1)*part);
+			if(part<1){
+				timer = setTimeout(next,40);
+				draw(now-shown>400);		//All of them would only be a flicker
+				if(now-shown>400) shown = now;
+				return;
+			}
+			const best = bestUntil(at);
+			go(best);
+			$("e-note").textContent = `It tried all the ${many(list.length)} patterns. The winner is number ${many(best+1)}, with ${plural(wrong(best),"mistake")} in 80 pictures. This is how a rule is chosen.`;
+		};
+		next();
+	};
+	$("e-at").max = list.length-1;
+	$("e-at").oninput = () => go(+$("e-at").value);
+	$("e-size").oninput = () => {
+		const f = list[at];
+		go(near(sizes.filter(s => s.type===f.type)[+$("e-size").value],f.x,f.y));
+	};
+	for(let type=0;type<5;type++){
+		const b = document.createElement("button"), n = list.filter(f => f.type===type).length;
+		b.append(patternIcon({type,x:3,y:3,w:18,h:18}),many(n));
+		b.setAttribute("aria-label",`${SHAPES[type]}, ${many(n)} patterns`);
+		b.title = SHAPES[type];
+		b.onclick = () => {
+			const f = list[at], mine = sizes.filter(s => s.type===type), far = s => Math.hypot(s.w-f.w,s.h-f.h);
+			go(near(mine.reduce((a,s) => far(s)<far(a) ? s : a),f.x,f.y));
+		};
+		$("e-types").append(b);
+	}
+	drag(canvas,e => {
+		const p = pointer(canvas,e), s = sizeOf[at];
+		go(near(s,p.x/CELL-s.w/2,p.y/CELL-s.h/2));
+	});
+	canvas.addEventListener("keydown",e => {
+		if(!ARROWS[e.key]) return;
+		go(near(sizeOf[at],list[at].x+4*ARROWS[e.key][0],list[at].y+4*ARROWS[e.key][1]));
+		e.preventDefault();
+	});
+	draw();
+
+	windowLesson(list[bestUntil(list.length-1)],() => list[at],still);
+}
+
+//The second part: f is the pattern of a rule that was already chosen
+function windowLesson(f,chosen,still){
+	const canvas = $("w-canvas"), W = 320, H = 240, Z = canvas.width/W;
+	const picture = pixelsOf("draw_picture",[4,W,H,3],W,H), base = greyCanvas(picture);
+	const w = {x:0,y:0,side:0};
+	let timer = null, line, direction;
+
+	//The windows that the program looks at, of each size
+	use(picture);
+	const count = new Map();
+	for(const [,,side] of rows(ask("scan",0,36),4)) count.set(side,(count.get(side) || 0)+1);
+	const sides = [...count.keys()].sort((a,b) => a-b), total = [...count.values()].reduce((a,b) => a+b,0);
+
+	function draw(){
+		const c = canvas.getContext("2d");
+		c.imageSmoothingEnabled = false;
+		c.drawImage(base,0,0,canvas.width,canvas.height);
+		drawPattern(c,f,w.side/SIDE*Z,w.x*Z,w.y*Z,0.6);
+		for(const [width,color] of [[6,"rgba(0,0,0,.65)"],[4,css("--handle")]]){
+			c.lineWidth = width;
+			c.strokeStyle = color;
+			c.strokeRect(w.x*Z,w.y*Z,w.side*Z,w.side*Z);
+		}
+		drawPattern(show($("w-inside"),greyFrom(base,SIDE,SIDE,w.x,w.y,w.side,w.side)),f,$("w-inside").width/SIDE,0,0,0.5);
+
+		use(picture);
+		const value = ask("feature",...asArgs(f),w.x,w.y,w.side)[3], yes = direction===1 ? value<line : value>line;
+		$("w-says").textContent = `This rule says: ${yes ? "face" : "not a face"}`;
+		$("w-size").value = sides.indexOf(w.side);
+		$("w-size-value").textContent = `${w.side} × ${w.side} pixels`;
+		$("w-count").textContent = `In this picture, the program looks at ${many(count.get(w.side))} windows of this size, and at ${many(total)} in all, of ${sides.length} sizes. One rule alone says “face” too often: that is why there will be a team.`;
+	}
+	function move(x,y,side=w.side){
+		w.side = side;
+		w.x = clamp(Math.round(x),0,W-side);
+		w.y = clamp(Math.round(y),0,H-side);
+		draw();
+	}
+	function rule(pattern){
+		f = pattern;
+		[line,direction] = ask("best_cut",...asArgs(f));
+	}
+	function stop(){
+		clearTimeout(timer);
+		timer = null;
+		$("w-play").textContent = "Move the window";
+	}
+
+	$("w-play").onclick = () => {
+		if(timer) return stop();
+		//Only some of the windows, or it would take hours
+		const path = [];
+		sides.filter((s,i) => i%2===0).forEach(side => {
+			const across = Math.max(1,Math.ceil((W-side)/Math.max(side/2,34))), down = Math.max(1,Math.ceil((H-side)/Math.max(side/2,40)));
+			for(let j=0;j<=down;j++) for(let i=0;i<=across;i++) path.push([(W-side)*i/across,(H-side)*j/down,side]);
+		});
+		$("w-play").textContent = "Stop";
+		const next = () => {
+			if(!path.length) return stop();
+			timer = setTimeout(next,still.matches ? 700 : 170);
+			move(...path.shift());
+		};
+		next();
+	};
+	$("w-pattern").onclick = () => { rule(chosen()); draw(); };
+	$("w-size").max = sides.length-1;
+	$("w-size").oninput = () => {
+		stop();
+		const side = sides[+$("w-size").value];
+		move(w.x+(w.side-side)/2,w.y+(w.side-side)/2,side);
+	};
+	let from;
+	drag(canvas,(e,first) => {
+		const p = pointer(canvas,e), x = p.x/Z, y = p.y/Z;
+		stop();
+		if(first){
+			const inside = x>=w.x && x<w.x+w.side && y>=w.y && y<w.y+w.side;
+			from = inside ? {x:x-w.x,y:y-w.y} : {x:w.side/2,y:w.side/2};
+		}
+		move(x-from.x,y-from.y);
+	});
+	canvas.addEventListener("keydown",e => {
+		if(!ARROWS[e.key]) return;
+		stop();
+		move(w.x+4*ARROWS[e.key][0],w.y+4*ARROWS[e.key][1]);
+		e.preventDefault();
+	});
+	rule(f);
+	move(157,66,sides[3]);
+}
+
+/* ---------- 7. The cascade ---------- */
 
 function cascadeLesson(){
 	const canvas = $("c-canvas"), W = 320, H = 240, Z = canvas.width/W;
@@ -660,9 +899,52 @@ function cascadeLesson(){
 			return line;
 		}));
 		$("c-note").textContent = `All the teams together have ${all} rules, but each window needed only ${(used/total).toFixed(1)}, on average. The yellow dots are the windows that passed at least one team, `+
-			"and are stronger the further they went. Around each face there are many. They are joined in one square, and the ones that are almost alone are ignored.";
+			"and are stronger the further they went. Around each face there are many.";
 		$("c-result").hidden = false;
+
+		use(picture);
+		groups = [];
+		lookedAt = total;
+		for(const [x,y,side,g] of rows(ask("groups",0,36),4)) (groups[g] = groups[g] || []).push([x,y,side]);
+		const kept = new Set(rows(ask("find",0,36,0),4).map(b => b.slice(0,3).join()));
+		groups.forEach(g => { g.few = g.length<3; g.nested = !kept.has(g[0].join()); });
+		join(0);
 	}
+
+	//How the windows that say yes are joined, in three steps
+	const COLORS = ["#338ced","#e76624","#00a888","#d28e05","#e24d8b","#0aac23","#9887ef","#eb6263"];
+	let groups = [], lookedAt = 0;
+	function join(step){
+		const canvas = $("g-canvas"), c = canvas.getContext("2d"), total = groups.reduce((n,g) => n+g.length,0);
+		[...$("g-steps").children].forEach((b,i) => b.setAttribute("aria-pressed",i===step));
+		c.imageSmoothingEnabled = false;
+		c.drawImage(base,0,0,canvas.width,canvas.height);
+		const thin = ([x,y,side],color) => { c.lineWidth = 1.5; c.strokeStyle = color; c.strokeRect(x*Z,y*Z,side*Z,side*Z); };
+		const label = ([x,y,side],text) => {
+			c.font = "600 20px system-ui,sans-serif";
+			const width = c.measureText(text).width+12, left = clamp(x*Z,0,canvas.width-width), top = y*Z>=28 ? y*Z-28 : (y+side)*Z+2;
+			c.fillStyle = "rgba(0,0,0,.75)";
+			c.fillRect(left,top,width,26);
+			c.fillStyle = "#fff";
+			c.fillText(text,left+6,top+20);
+		};
+		const large = groups.filter(g => !g.few), faces = large.filter(g => !g.nested), few = groups.length-large.length, inside = large.length-faces.length;
+		if(step===0) groups.flat().forEach(w => thin(w,"rgba(255,196,0,.8)"));
+		if(step===1){
+			const color = g => g.few ? "#e8eaee" : COLORS[large.indexOf(g)%COLORS.length];
+			groups.forEach(g => g.forEach(w => thin(w,color(g))));
+			groups.forEach(g => square(c,...g[0],color(g),5));
+			groups.forEach(g => label(g[0],String(g.length)));
+		}
+		if(step===2) faces.forEach(g => { square(c,...g[0],"#45e070",5); label(g[0],plural(g.length,"window")); });
+
+		$("g-text").textContent = !total ? "No window said “yes” in this picture. Try another picture." : [
+			`${plural(total,"window")} said “yes”, out of the ${many(lookedAt)} that were looked at.`,
+			`They make ${plural(groups.length,"group")}. The number is how many windows each one has. The thick square is the one that passed most easily.`+(few ? " The white ones have fewer than 3 windows." : ""),
+			`${plural(faces.length,"group")} ${faces.length===1 ? "stays" : "stay"}.`+(few ? ` ${few} had fewer than 3 windows, and ${few===1 ? "was" : "were"} ignored.` : "")+
+				(inside ? ` ${inside} ${inside===1 ? "was" : "were"} inside of another one that had more support, like a nose in a face.` : "")][step];
+	}
+	[...$("g-steps").children].forEach((b,i) => b.onclick = () => join(i));
 
 	drag(canvas,e => { if(scanning && $("c-scan").disabled) return; const p = pointer(canvas,e); move(p.x/Z-w.side/2,p.y/Z-w.side/2,w.side); });
 	canvas.addEventListener("keydown",e => {
@@ -707,7 +989,7 @@ function cascadeLesson(){
 	move(120,80,56);
 }
 
-/* ---------- 7. Real photos ---------- */
+/* ---------- 8. Real photos ---------- */
 
 function detectorLesson(){
 	const canvas = $("d-canvas"), video = document.createElement("video");
@@ -842,6 +1124,7 @@ createLesson().then(module => {
 	ruleLesson();
 	learningLesson();
 	cascadeLesson();
+	everyLesson();		//After the cascade is loaded, because it asks which windows it looks at
 	detectorLesson();
 	matchMedia("(prefers-color-scheme:dark)").addEventListener("change",() => location.reload());
 	document.documentElement.dataset.ready = "yes";

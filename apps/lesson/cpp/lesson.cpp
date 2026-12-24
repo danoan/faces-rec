@@ -218,6 +218,11 @@ static TrainingOptions options(int step, int smallest){
     return o;
 }
 
+/*Of the cascade that the page trains*/
+static TrainingOptions cascadeOptions(){
+    return options(4,8);
+}
+
 static std::unique_ptr<DrawnSet> set;
 static std::unique_ptr<Trainer> trainer;
 static Classifier learned;
@@ -287,6 +292,14 @@ int lesson_best_feature(void){
     return out.size();
 }
 
+int lesson_list(void){
+    TrainingOptions o = cascadeOptions();
+    FacesFeatureFactory factory(o.window,o.step,o.smallest_width,o.smallest_height);
+    out.clear();
+    for(size_t i=0;i<factory._facesFeatures.size();i++) addFeature(factory._facesFeatures[i]);
+    return out.size();
+}
+
 int lesson_rounds(void){
     learned = Classifier();
     trainer->_ct.initTable(set->trs());
@@ -331,7 +344,7 @@ public:
 };
 
 int lesson_train_cascade(int seed){
-    TrainingOptions o = options(4,8);
+    TrainingOptions o = cascadeOptions();
     o.max_stages = 10;
     o.max_features = 25;
     o.false_positives = 1e-5;
@@ -423,6 +436,25 @@ int lesson_find(int cascade, int min_face, int all){
     std::vector<Detection> found = all ? detector.acceptedWindows(cascades[cascade],*integral) : detector.detect(cascades[cascade],*integral);
     for(size_t i=0;i<found.size();i++){
         const double values[] = {(double) found[i].x,(double) found[i].y,(double) found[i].w,(double) found[i].merged};
+        out.insert(out.end(),values,values+4);
+    }
+    return out.size();
+}
+
+int lesson_groups(int cascade, int min_face){
+    static const double MAX_OVERLAP = 0.3;      //The one of Detector
+    out.clear();
+    if(cascades[cascade]._classifiers.empty()) return 0;
+    std::vector<Detection> windows = Detector(WINDOW,min_face).acceptedWindows(cascades[cascade],*integral);
+    std::stable_sort(windows.begin(),windows.end(),[](const Detection& a, const Detection& b){return a.score>b.score;});
+
+    //As suppressOverlaps does, but without forgetting the windows that join a group
+    std::vector<Detection> best;
+    for(size_t i=0;i<windows.size();i++){
+        size_t k=0;
+        while(k<best.size() && overlap(best[k],windows[i])<=MAX_OVERLAP) k++;
+        if(k==best.size()) best.push_back(windows[i]);
+        const double values[] = {(double) windows[i].x,(double) windows[i].y,(double) windows[i].w,(double) k};
         out.insert(out.end(),values,values+4);
     }
     return out.size();

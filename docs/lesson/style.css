@@ -28,7 +28,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em}
 
 nav{position:sticky;top:0;z-index:5;background:var(--page);padding-top:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
 #steps{display:flex;gap:2px;justify-content:space-between;list-style:none;margin:0;padding:0;overflow-x:auto;scrollbar-width:none}
-#steps a{display:flex;gap:6px;align-items:center;white-space:nowrap;font-size:13.5px;text-decoration:none;color:var(--soft);padding:4px 9px 4px 4px;border-radius:99px}
+#steps a{display:flex;gap:5px;align-items:center;white-space:nowrap;font-size:13.5px;text-decoration:none;color:var(--soft);padding:4px 6px 4px 3px;border-radius:99px}
 #steps b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--line);color:var(--text)}
 #steps a[aria-current]{background:var(--wash);color:var(--text)}
 #steps a[aria-current] b{background:var(--accent);color:var(--on-accent)}
@@ -98,6 +98,18 @@ table{border-collapse:collapse;width:100%}
 .plot svg{display:block;width:100%;touch-action:none;cursor:ew-resize}
 svg text{fill:var(--soft);font-size:14px}
 svg .strong{fill:var(--text);font-weight:600}
+
+.map{display:grid;gap:3px;width:min(100%,300px)}
+.map button{padding:0;min-height:34px;border:0;border-radius:4px;font-size:15px;font-variant-numeric:tabular-nums;background:color-mix(in srgb,var(--series) var(--strength),var(--code))}
+.map .now{outline:3px solid var(--handle);outline-offset:-1px;font-weight:700}
+.best{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:center}
+.best canvas,.inside{image-rendering:pixelated}
+.best canvas{width:72px;height:72px}
+.best p{margin:0}
+#g-canvas{width:min(100%,640px)}
+#w-canvas{width:100%;touch-action:none;cursor:move}
+.compare{margin:20px 0;font-size:16px}
+.compare th,.compare td{text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--grid)}
 
 .team{display:grid;gap:6px;font-size:15px}
 .team div{display:grid;grid-template-columns:22px 40px 1fr;gap:10px;align-items:center}

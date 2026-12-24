@@ -43,6 +43,13 @@ const CODE = {
    "text": "TableItem ClassificationTable::bestCut(const uint32_t* order, const FeatureMask& fm, TrainingSet& ts) const{\n    int n = _weights.size();\n    double s_plus=0;     //Weight of the faces above the cut\n    double s_minus=0;    //Weight of the scenes above the cut\n\n    double best=1.0;\n    int best_i=-1;\n    int direction=1;\n\n    //The cut goes between i and i+1. It cannot separate images with the same value.\n    for(int i=n-1;i>=0;i--){\n        if( (order[i]&SAME)==0 ){\n            double e1 = s_plus + (_t_minus - s_minus);   //Error of: faces are below the cut\n            double e2 = s_minus + (_t_plus - s_plus);    //Error of: faces are above the cut\n            double e = std::min(e1,e2);\n\n            if(e<best){\n                best = e;\n                best_i = i;\n                direction = e1<e2 ? 1 : -1;\n            }\n        }\n\n        const Weight& w = _split[order[i]&~SAME];\n        s_plus += w.plus;\n        s_minus += w.minus;\n    }\n\n    TableItem item(0,std::max(0.0,best),direction);    //Rounding can leave the error slightly negative\n    if(best_i>=0){\n        double below = ts.get(order[best_i]&~SAME)->filter(fm);\n        item._filter_value = best_i==n-1 ? below+1 : (below + ts.get(order[best_i+1]&~SAME)->filter(fm))/2;\n    }\n    return item;\n}"
   }
  ],
+ "every": [
+  {
+   "file": "libs/facetrain/cpp/features/source/facesFeatureFactory.cpp",
+   "line": 3,
+   "text": "FacesFeatureFactory::FacesFeatureFactory(Point window, int step, int width, int height){\n    FMF factories[5];\n\n    factories[0] = MaskTwoHorizontalFactory(window,step,step,1,width,height);\n    factories[1] = MaskTwoVerticalFactory(window,step,step,1,width,height);\n    factories[2] = MaskThreeHorizontalFactory(window,step,step,1,width,height);\n    factories[3] = MaskThreeVerticalFactory(window,step,step,1,width,height);\n    factories[4] = MaskDiagonalFactory(window,step,step,1,width,height);\n\n    int counter=0;\n    for(int i=0;i<5;i++){\n        while( factories[i].hasNext()==1 ){\n            _facesFeatures.push_back( factories[i].next(counter++) );\n        }        \n    }\n\n    _nextIndex=0;\n    _size=_facesFeatures.size();\n}"
+  }
+ ],
  "learning": [
   {
    "file": "libs/facetrain/cpp/trainer/source/trainer.cpp",
@@ -65,6 +72,11 @@ const CODE = {
    "file": "libs/facedetect/cpp/classifier/source/cascadeClassifier.cpp",
    "line": 8,
    "text": "bool CascadeClassifier::evaluate(const IntegralImage &ii, const Subwindow &sw, double ac, double* score) const{\n    double total=0;\n    for(size_t i=0;i<_classifiers.size();i++){\n        if( !_classifiers[i].evaluate(ii,sw,ac,score) ){\n            return false;\n        }\n        total+=*score;\n    }\n\n    *score = _classifiers.empty() ? 0 : total/_classifiers.size();\n    return true;\n}"
+  },
+  {
+   "file": "libs/facedetect/cpp/detector/source/detector.cpp",
+   "line": 29,
+   "text": "std::vector<Detection> suppressOverlaps(std::vector<Detection> detections, double max_overlap){\n    std::stable_sort(detections.begin(),detections.end(),betterScore);\n\n    std::vector<Detection> kept;\n    for(size_t i=0;i<detections.size();i++){\n        size_t k=0;\n        while(k<kept.size() && overlap(kept[k],detections[i])<=max_overlap) k++;\n\n        if(k<kept.size()) kept[k].merged += detections[i].merged;\n        else kept.push_back(detections[i]);\n    }\n    return kept;\n}"
   }
  ],
  "detector": [

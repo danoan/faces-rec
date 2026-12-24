@@ -112,6 +112,24 @@ class TestLesson(unittest.TestCase):
 		self.assertEqual(call("lesson_best_feature")[:5],best)		#Whatever was learned after
 		self.assertLess(call("lesson_best_cut",*best)[2],call("lesson_best_cut",1,3,6,18,12)[2])
 
+	def test_list(self):
+		every = [tuple(int(v) for v in f) for f in rows(call("lesson_list"),5)]
+		self.assertEqual(len(every),4225)		#The page says it
+		self.assertEqual(len(set(every)),len(every))
+		self.assertEqual(set(f[0] for f in every),set(range(5)))
+		for type,x,y,w,h in every:
+			self.assertTrue(x>=0 and y>=0 and x+w<=24 and y+h<=24)
+
+		#The ones of the lessons about one rule are part of it, and so are the ones that the cascade chose
+		call("lesson_training",40,40,2)
+		self.assertIn(tuple(int(v) for v in call("lesson_best_feature")[:5]),every)
+		n = call("lesson_load",0,os.path.join(APP,"build","drawings"))
+		for stage in range(n):
+			for f in rows(call("lesson_stage",0,stage),6):
+				self.assertIn(tuple(int(v) for v in f[:5]),every)
+
+		self.assertEqual(min(round(80*call("lesson_best_cut",*f)[2]) for f in every),2)		#The page says it too
+
 	def test_learning(self):
 		call("lesson_training",40,40,2)
 		self.assertGreater(call("lesson_rounds"),500)
@@ -144,6 +162,31 @@ class TestLesson(unittest.TestCase):
 			self.assertEqual(len(looked),min(passed+1,stages))
 		self.assertEqual(call("lesson_window",0,300,0,40),[])
 
+	def test_groups(self):
+		call("lesson_load",0,os.path.join(APP,"build","drawings"))
+		nested = 0
+		for seed in range(4,24):
+			self.picture(seed,320,240)
+			windows = rows(call("lesson_groups",0,36),4)
+			self.assertEqual(sorted(w[:3] for w in windows),sorted(w[:3] for w in rows(call("lesson_find",0,36,1),4)))
+			groups = {}
+			for w in windows:
+				groups.setdefault(w[3],[]).append(w[:3])
+			self.assertEqual(list(groups),list(range(len(groups))))
+
+			#The faces are the first window of a group, with as many windows as it has. The other groups are inside of one of them
+			firsts = {tuple(g[0]):len(g) for g in groups.values()}
+			found = {tuple(f[:3]):f[3] for f in rows(call("lesson_find",0,36,0),4)}
+			for box,merged in found.items():
+				self.assertEqual(firsts.get(box),merged)
+			for x,y,side in set(firsts)-set(found):
+				common = lambda a: max(0,min(x+side,a[0]+a[2])-max(x,a[0]))*max(0,min(y+side,a[1]+a[2])-max(y,a[1]))
+				self.assertTrue(any(common(f)>0.5*min(side,f[2])**2 for f in found))
+				nested += 1
+		self.assertGreater(nested,0)
+		self.assertEqual(call("lesson_load",0,"/nothing"),-1)
+		self.assertEqual(call("lesson_groups",0,36),[])
+
 	def test_same_as_the_library(self):
 		sys.path.insert(0,os.path.join(ROOT,"libs","facedetect"))
 		import facedetect
@@ -168,11 +211,11 @@ class TestPage(unittest.TestCase):
 			["use",320,240,picture],["lesson_sum",10,20,30,40],["lesson_slow_sum",10,20,30,40],["lesson_repeat",0,0,0,50,50,100]]
 		calls += [["lesson_feature",*f,30,40,50] for f in features]+[["lesson_blocks",f[0],f[3],f[4]] for f in features]
 		calls += [["lesson_training",40,40,2]]+[["lesson_training_image",i] for i in (0,39,40,79)]
-		calls += [["lesson_values",*f] for f in features]+[["lesson_best_cut",*f] for f in features]+[["lesson_best_feature"],["lesson_rounds"]]
+		calls += [["lesson_values",*f] for f in features]+[["lesson_best_cut",*f] for f in features]+[["lesson_best_feature"],["lesson_list"],["lesson_rounds"]]
 		calls += [["lesson_round"],["lesson_weights"],["lesson_votes"]]*12
 		calls += [["lesson_load",0,"DRAWINGS"],["lesson_load",1,"FACES"]]
 		for c in (0,1):
-			calls += [["lesson_stage",c,0],["lesson_window",c,30,40,50],["lesson_scan",c,40],["lesson_find",c,40,0],["lesson_find",c,40,1]]
+			calls += [["lesson_stage",c,0],["lesson_window",c,30,40,50],["lesson_scan",c,40],["lesson_find",c,40,0],["lesson_find",c,40,1],["lesson_groups",c,40]]
 
 		paths = {"DRAWINGS":(os.path.join(APP,"build","drawings"),"/drawings"),"FACES":(data,"/faces")}
 		use = lambda i: [[paths[a][i] if isinstance(a,str) and a in paths else a for a in c] for c in calls]

@@ -57,6 +57,10 @@ LESSON_API int lesson_best_cut(int type, int x, int y, int w, int h);
 /*type, x, y, w, h of the feature with the best cut of all, and how many were tried. It does not change the learning below*/
 LESSON_API int lesson_best_feature(void);
 
+/*type, x, y, w, h of every feature that lesson_train_cascade can choose, in the order it tries them. The ones above are only the
+two simplest types of them, and large*/
+LESSON_API int lesson_list(void);
+
 /*Learning. lesson_rounds starts again, and returns how many features can be chosen*/
 LESSON_API int lesson_rounds(void);
 /*Adds the best rule of all: type, x, y, w, h, threshold, direction, votes that it has, error. Nothing when no rule helps*/
@@ -83,6 +87,10 @@ LESSON_API int lesson_scan(int cascade, int min_face);
 
 /*Like facedetect: x, y, side, windows around it, of each face. all: every window that passes, instead of one for each face*/
 LESSON_API int lesson_find(int cascade, int min_face, int all);
+
+/*How the windows that pass are joined: x, y, side, group of each one, the best score first. So, the first of a group is the one that
+stays. The groups are numbered from 0. lesson_find also leaves out the groups that are inside of another*/
+LESSON_API int lesson_groups(int cascade, int min_face);
 
 #ifdef __cplusplus
 }
