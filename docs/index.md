@@ -2,7 +2,8 @@
 
 The training app, in `apps/training`, makes and measures the **cascade**: the file that tells the face detector what a
 face looks like. You need it to train a detector with your own images, or to change how the training works. To only find
-or recognise faces, use the `faces` command or the `libs/facedetect` library, which already come with a cascade.
+or recognise faces, use the `faces` command or the `libs/facedetect` library, which already come with a cascade. They have
+[their own documentation](https://danoan.github.io/faces-rec/recognition/).
 
 There are three ways to train. All use the same code, and give the same cascade for the same images and options:
 

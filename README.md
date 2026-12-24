@@ -16,7 +16,8 @@ on the photos. Measured with `apps/faces/evaluate.py`, with 5 photos of each per
 - AT&T (30 people, posed photos): 63% of the known faces named right, 4% wrong, the others "unknown". 90% of the strangers refused.
 - LFW (20 people, press photos of any day): 11% named right, 5% wrong, the others "unknown". 92% of the strangers refused.
 
-`detect` and `identify` print JSON with `--json`. `faces COMMAND --help` lists the options.
+`detect` and `identify` print JSON with `--json`. `faces COMMAND --help` lists the options. The documentation of the recognition
+is in https://danoan.github.io/faces-rec/recognition/.
 
     libs/facedetect     finds faces. C++, with a C interface (cpp/facedetect.h) and a Python package
     libs/facetrain      trains the detector. C++, with a C interface (cpp/facetrain.h) and a Python package
@@ -28,7 +29,8 @@ on the photos. Measured with `apps/faces/evaluate.py`, with 5 photos of each per
     experiments         recognition experiments with eigenfaces, apart from the program
     dataset/samples     the few images that the tests use. The datasets that are downloaded go to dataset too
     models              the cascades made by the training
-    docs                documentation of the training programs
+    docs                documentation of the training
+    docs-recognition    documentation of the recognition, a site apart
     archive             the original code and results of 2013 and 2014, not used any more
 
 In Python:

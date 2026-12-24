@@ -198,17 +198,18 @@ Do the three `make clean` again before you go back to the normal build.
 
 ## This documentation
 
-The pages are the Markdown files in `docs`. From the root of the repository:
+The pages are the Markdown files in `docs`. The recognition has another site, in `docs-recognition`. From the root of the repository:
 
 ```bash
 pip install -r docs/requirements.txt
 mkdocs serve          # http://127.0.0.1:8000, updated as you write
 mkdocs build          # the site, in the folder site. Stops if a link is broken
+mkdocs build -f mkdocs-recognition.yml     # the other one, in site/recognition. After the first, which empties site
 ```
 
-Each push to `master`, merged pull requests included, publishes the site in <https://danoan.github.io/faces-rec/>. The job is
-in `.github/workflows/docs.yml`, and its results are in the tab *Actions* on GitHub. If the build fails, the published site
-stays as it was. The job doesn't compile the C++ code: after changing the lesson, run `make page` and commit the result.
+Each push to `master`, merged pull requests included, publishes both in <https://danoan.github.io/faces-rec/>. The job is
+in `.github/workflows/docs.yml`, and its results are in the tab *Actions* on GitHub. If the build fails, the published sites
+stay as they were. The job doesn't compile the C++ code: after changing the lesson, run `make page` and commit the result.
 
 ## The lesson
 

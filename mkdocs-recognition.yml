@@ -1,0 +1,29 @@
+# The documentation of the recognition, a site apart from the one of the training: mkdocs build -f mkdocs-recognition.yml
+INHERIT: mkdocs.yml       # the same look. What is here replaces what is there
+site_name: faces-rec recognition
+site_description: How to tell whose face it is with faces-rec, with the faces command or Python
+site_url: https://danoan.github.io/faces-rec/recognition/
+docs_dir: docs-recognition
+site_dir: site/recognition
+
+theme:
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      toggle: {icon: material/weather-night, name: Dark}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      toggle: {icon: material/weather-sunny, name: Light}
+
+nav:
+  - Overview: index.md
+  - Getting started: getting-started.md
+  - Choosing the photos: photos.md
+  - The faces command: command.md
+  - Python API: python-api.md
+  - The model file: model.md
+  - How well it works: measuring.md
+  - Experiments: experiments.md
+  - Developer guide: developer-guide.md
